@@ -1,0 +1,422 @@
+package com.powerbuttonxml.clean;
+
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.view.accessibility.AccessibilityEvent;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.content.pm.ServiceInfo;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.media.AudioManager;
+import android.os.BatteryManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.view.KeyEvent;
+import android.widget.RemoteViews;
+
+/**
+ * Foreground accessibility service for volume-key mapping and shake-to-wake.
+ *
+ * Lifecycle note: the system owns this service. It can be rebound after process
+ * death, so all mutable state is reloaded from SharedPreferences in
+ * onServiceConnected instead of being trusted from a previous process.
+ */
+public class PowerButtonService extends AccessibilityService implements SensorEventListener {
+    public static final String CHANNEL_ID = "power_button_service";
+    private static final int NOTIFICATION_ID = 1001;
+    private static final long SHAKE_COOLDOWN_MS = 700L;
+
+    // Assigned only for quick-action calls from MainActivity; never used as
+    // persistent state. A stale reference is cleared in onDestroy.
+    private static volatile PowerButtonService instance;
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private SharedPreferences preferences;
+    private SensorManager sensorManager;
+    private Sensor accelerometer;
+    private PowerManager.WakeLock shakeWakeLock;
+    private boolean screenOn = true;
+    private boolean sensorRegistered;
+    private float shakeThreshold = Float.MAX_VALUE;
+    private long lastShakeAt;
+    private int volumeUpAction = Prefs.SCREEN_OFF;
+    private int volumeDownAction = Prefs.POWER_MENU;
+    private int shakeLevel;
+    private boolean enhancedMode;
+
+    private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            String action = intent.getAction();
+            if (Intent.ACTION_SCREEN_ON.equals(action)) {
+                screenOn = true;
+                applySensorState();
+            } else if (Intent.ACTION_SCREEN_OFF.equals(action)) {
+                screenOn = false;
+                applySensorState();
+            }
+        }
+    };
+
+    @Override
+    protected void onServiceConnected() {
+        super.onServiceConnected();
+        instance = this;
+        preferences = getSharedPreferences("power_button_clean", MODE_PRIVATE);
+        preferences.registerOnSharedPreferenceChangeListener(preferenceListener);
+
+        configureAccessibility();
+        createNotificationChannel();
+        startInForeground();
+
+        sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
+        accelerometer = sensorManager == null ? null
+                : sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
+        if (powerManager != null) {
+            // Matches the original mechanism: wake the display, then release the
+            // lock automatically so it cannot keep the screen on indefinitely.
+            shakeWakeLock = powerManager.newWakeLock(
+                    PowerManager.ACQUIRE_CAUSES_WAKEUP
+                            | PowerManager.SCREEN_BRIGHT_WAKE_LOCK
+                            | PowerManager.ON_AFTER_RELEASE,
+                    "PowerButtonClean:ShakeWake");
+        }
+
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        screenOn = pm == null || pm.isInteractive();
+        reloadSettings();
+        registerScreenReceiver();
+    }
+
+    @Override
+    public void onDestroy() {
+        if (preferences != null) {
+            preferences.unregisterOnSharedPreferenceChangeListener(preferenceListener);
+        }
+        unregisterScreenReceiver();
+        unregisterSensor();
+        releaseShakeWakeLock();
+        if (instance == this) {
+            instance = null;
+        }
+        super.onDestroy();
+    }
+
+    private final SharedPreferences.OnSharedPreferenceChangeListener preferenceListener =
+            (sharedPreferences, key) -> handler.post(() -> {
+                if (instance == this) {
+                    reloadSettings();
+                }
+            });
+
+    private void reloadSettings() {
+        if (preferences == null) {
+            return;
+        }
+        volumeUpAction = preferences.getInt("volume_up", Prefs.SCREEN_OFF);
+        volumeDownAction = preferences.getInt("volume_down", Prefs.POWER_MENU);
+        shakeLevel = preferences.getInt("shake_level", 0);
+        enhancedMode = preferences.getBoolean("enhanced_mode", false);
+        // The original app exposes six levels, including two medium and two
+        // high levels. Sensor sampling rates distinguish the paired levels.
+        switch (shakeLevel) {
+            case 1:
+                shakeThreshold = 19.0f;
+                break;
+            case 2:
+                shakeThreshold = 16.0f;
+                break;
+            case 3:
+                shakeThreshold = 14.0f;
+                break;
+            case 4:
+                shakeThreshold = 12.0f;
+                break;
+            case 5:
+                shakeThreshold = 10.0f;
+                break;
+            default:
+                shakeThreshold = Float.MAX_VALUE;
+                break;
+        }
+        applySensorState();
+    }
+
+    @Override
+    public boolean onKeyEvent(KeyEvent event) {
+        if (event == null) {
+            return false;
+        }
+        boolean volumeUp = event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP;
+        boolean volumeDown = event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN;
+        if (!volumeUp && !volumeDown) {
+            return false;
+        }
+        int action = volumeUp ? volumeUpAction : volumeDownAction;
+        if (action == Prefs.NO_ACTION) {
+            return false;
+        }
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            performConfiguredAction(action);
+        }
+        // Consume key-up as well, otherwise Android can show the volume panel
+        // after a handled key-down and make the screen light up again.
+        return true;
+    }
+
+    private void performConfiguredAction(int action) {
+        if (action == Prefs.SCREEN_OFF) {
+            performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
+        } else if (action == Prefs.POWER_MENU) {
+            performGlobalAction(GLOBAL_ACTION_POWER_DIALOG);
+        }
+    }
+
+    public static boolean performQuickAction(Context context, int action) {
+        PowerButtonService service = instance;
+        if (service == null) {
+            return false;
+        }
+        if (action == Prefs.SCREEN_OFF) {
+            return service.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
+        }
+        if (action == Prefs.POWER_MENU) {
+            return service.performGlobalAction(GLOBAL_ACTION_POWER_DIALOG);
+        }
+        return false;
+    }
+
+    public static void adjustVolume(Context context, boolean increase) {
+        AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        if (audio == null) {
+            return;
+        }
+        int direction = increase ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER;
+        // FLAG_SHOW_UI makes programmatic adjustments visible in the system
+        // volume panel. FLAG_PLAY_SOUND preserves the normal key-press feedback.
+        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction,
+                AudioManager.FLAG_SHOW_UI | AudioManager.FLAG_PLAY_SOUND);
+    }
+
+    private void registerScreenReceiver() {
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(Intent.ACTION_SCREEN_ON);
+        filter.addAction(Intent.ACTION_SCREEN_OFF);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(screenReceiver, filter);
+        }
+    }
+
+    private void unregisterScreenReceiver() {
+        try {
+            unregisterReceiver(screenReceiver);
+        } catch (IllegalArgumentException ignored) {
+            // The system may already have removed a receiver during teardown.
+        }
+    }
+
+    private void applySensorState() {
+        boolean shouldListen = accelerometer != null && sensorManager != null
+                && shakeLevel > 0 && (enhancedMode || !screenOn);
+        if (shouldListen == sensorRegistered) {
+            return;
+        }
+        if (shouldListen) {
+            int samplingPeriod;
+            switch (shakeLevel) {
+                case 1:
+                    samplingPeriod = SensorManager.SENSOR_DELAY_UI;
+                    break;
+                case 2:
+                    samplingPeriod = SensorManager.SENSOR_DELAY_GAME;
+                    break;
+                case 3:
+                    samplingPeriod = SensorManager.SENSOR_DELAY_GAME;
+                    break;
+                case 4:
+                    samplingPeriod = SensorManager.SENSOR_DELAY_FASTEST;
+                    break;
+                default:
+                    samplingPeriod = SensorManager.SENSOR_DELAY_FASTEST;
+                    break;
+            }
+            sensorRegistered = sensorManager.registerListener(
+                    this, accelerometer, samplingPeriod);
+        } else {
+            unregisterSensor();
+        }
+    }
+
+    private void unregisterSensor() {
+        if (sensorManager != null) {
+            sensorManager.unregisterListener(this);
+        }
+        sensorRegistered = false;
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent event) {
+        if (event == null || event.values == null || event.values.length < 3
+                || shakeLevel == 0 || !screenOn && !enhancedMode) {
+            return;
+        }
+        float x = event.values[0];
+        float y = event.values[1];
+        float z = event.values[2];
+        float magnitude = (float) Math.sqrt(x * x + y * y + z * z);
+        float accelerationChange = Math.abs(magnitude - 9.80665f);
+        long now = System.currentTimeMillis();
+        if (accelerationChange > shakeThreshold && now - lastShakeAt >= SHAKE_COOLDOWN_MS) {
+            lastShakeAt = now;
+            wakeScreen();
+        }
+    }
+
+    private void wakeScreen() {
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        if (pm == null || pm.isInteractive() || shakeWakeLock == null) {
+            return;
+        }
+        if (shakeWakeLock.isHeld()) {
+            shakeWakeLock.release();
+        }
+        try {
+            shakeWakeLock.acquire(1500L);
+        } catch (RuntimeException ignored) {
+            // A manufacturer battery restriction can reject a wake lock. The
+            // accessibility key mapping remains functional in that case.
+        }
+    }
+
+    private void releaseShakeWakeLock() {
+        if (shakeWakeLock != null && shakeWakeLock.isHeld()) {
+            shakeWakeLock.release();
+        }
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {
+        // Accuracy changes do not alter the acceleration threshold.
+    }
+
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent event) {
+        // Event types are disabled in the service configuration. Key events
+        // arrive through onKeyEvent instead of this callback.
+    }
+
+    @Override
+    public void onInterrupt() {
+        // There is no feedback stream to interrupt, but the callback is required.
+    }
+
+    private void configureAccessibility() {
+        AccessibilityServiceInfo info = new AccessibilityServiceInfo();
+        info.eventTypes = 0;
+        info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC;
+        info.notificationTimeout = 50;
+        info.flags |= AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
+        setServiceInfo(info);
+    }
+
+    private void createNotificationChannel() {
+        NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (manager == null) {
+            return;
+        }
+        NotificationChannel channel = new NotificationChannel(
+                CHANNEL_ID, getString(R.string.notification_channel),
+                NotificationManager.IMPORTANCE_LOW);
+        channel.setDescription(getString(R.string.notification_channel_desc));
+        channel.setShowBadge(false);
+        manager.createNotificationChannel(channel);
+    }
+
+    private void startInForeground() {
+        Intent openApp = new Intent(this, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent contentIntent = PendingIntent.getActivity(this, 0, openApp,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder builder;
+        if (Build.VERSION.SDK_INT >= 26) {
+            builder = new Notification.Builder(this, CHANNEL_ID);
+        } else {
+            builder = new Notification.Builder(this);
+        }
+        // The platform template displays only three standard action buttons. A
+        // custom layout keeps all four shortcuts visible, with labels when the
+        // notification is expanded and a compact icon row when it is collapsed.
+        RemoteViews compactViews = new RemoteViews(
+                getPackageName(), R.layout.notification_actions_compact);
+        RemoteViews expandedViews = new RemoteViews(
+                getPackageName(), R.layout.notification_actions_expanded);
+        expandedViews.setTextViewText(R.id.notification_expanded_title,
+                getString(R.string.notification_title));
+        expandedViews.setTextViewText(R.id.notification_expanded_text,
+                getString(R.string.notification_text));
+
+        bindNotificationAction(compactViews, expandedViews,
+                R.id.notification_screen_off, R.drawable.ic_action_screen_off,
+                NotificationActionReceiver.ACTION_SCREEN_OFF, 1);
+        bindNotificationAction(compactViews, expandedViews,
+                R.id.notification_power_menu, R.drawable.ic_action_power,
+                NotificationActionReceiver.ACTION_POWER_MENU, 2);
+        bindNotificationAction(compactViews, expandedViews,
+                R.id.notification_volume_down, R.drawable.ic_action_volume_down,
+                NotificationActionReceiver.ACTION_VOLUME_DOWN, 3);
+        bindNotificationAction(compactViews, expandedViews,
+                R.id.notification_volume_up, R.drawable.ic_action_volume_up,
+                NotificationActionReceiver.ACTION_VOLUME_UP, 4);
+
+        Notification notification = builder
+                .setSmallIcon(R.drawable.ic_stat_power)
+                .setContentTitle(getString(R.string.notification_title))
+                .setContentText(getString(R.string.notification_text))
+                .setContentIntent(contentIntent)
+                .setOngoing(true)
+                .setDefaults(0)
+                .setSound(null)
+                .setCategory(Notification.CATEGORY_SERVICE)
+                .setPriority(Notification.PRIORITY_LOW)
+                .setStyle(new Notification.DecoratedCustomViewStyle())
+                .setCustomContentView(compactViews)
+                .setCustomBigContentView(expandedViews)
+                .build();
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        } else {
+            startForeground(NOTIFICATION_ID, notification);
+        }
+    }
+
+    private void bindNotificationAction(RemoteViews compactViews,
+            RemoteViews expandedViews, int viewId, int icon,
+            String action, int requestCode) {
+        Intent intent = new Intent(this, NotificationActionReceiver.class);
+        intent.setAction(action);
+        intent.setPackage(getPackageName());
+        PendingIntent pendingIntent = PendingIntent.getBroadcast(this, requestCode,
+                intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        compactViews.setImageViewResource(viewId, icon);
+        compactViews.setOnClickPendingIntent(viewId, pendingIntent);
+        expandedViews.setImageViewResource(viewId, icon);
+        expandedViews.setOnClickPendingIntent(viewId, pendingIntent);
+    }
+}

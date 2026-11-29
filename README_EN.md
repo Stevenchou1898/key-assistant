@@ -1,0 +1,54 @@
+# Key Assistant
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Android](https://img.shields.io/badge/Android-7.0%2B-brightgreen.svg)](https://www.android.com/)
+[![Release](https://img.shields.io/github/v/release/Stevenchou1898/key-assistant.svg)](https://github.com/Stevenchou1898/key-assistant/releases)
+
+A fully offline Android shortcut utility with no ads, analytics, licensing checks, trial limits, or internet permission.
+
+[中文说明](README.md) · [Download APK](https://github.com/Stevenchou1898/key-assistant/releases/latest) · [Usage examples](docs/usage-examples.md)
+
+## Features
+
+- Map volume up and volume down independently to screen-off, power menu, or normal volume behavior.
+- Visible system volume panel and key-press sound for volume shortcuts.
+- Six shake-to-wake sensitivity levels, with optional screen-on listening.
+- Four persistent-notification shortcuts: screen off, power menu, volume up, and volume down.
+- Optional battery-optimization exemption.
+- Service restoration after boot only when the user has already enabled accessibility.
+- Simplified Chinese and English UI.
+- Native Java implementation with no third-party runtime SDKs.
+
+## Build
+
+Requirements: JDK 17, Android SDK Platform 35, Build Tools 34.0.0, and the included Gradle 8.10 wrapper.
+
+```bash
+./gradlew assembleDebug
+./gradlew assembleRelease
+```
+
+On Windows, use `gradlew.bat`. Without release-signing environment variables, `assembleRelease` produces an unsigned APK. Install the signed APK from Releases for normal use.
+
+Optional signing variables:
+
+```text
+KEY_ASSISTANT_KEYSTORE
+KEY_ASSISTANT_STORE_PASSWORD
+KEY_ASSISTANT_KEY_ALIAS
+KEY_ASSISTANT_KEY_PASSWORD
+```
+
+Never commit signing keys or `local.properties`.
+
+## Privacy
+
+The app has no `INTERNET` permission and does not read screen content, contacts, or personal files. Settings are stored only on the device.
+
+Accessibility is used for volume-key events and system shortcuts. Notifications provide service status and quick actions. A wake lock enables shake-to-wake. Boot and battery permissions support optional reliability behavior.
+
+See the [Chinese README](README.md) for permission details, project structure, compatibility notes, and contribution guidelines.
+
+## License
+
+[MIT](LICENSE), Copyright (c) 2026 Steven Chou.

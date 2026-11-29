@@ -1,0 +1,26 @@
+# Built by Gradle / Android Gradle Plugin
+.gradle/
+build/
+app/build/
+
+# Local Android SDK path and machine-specific files
+local.properties
+*.log
+hs_err_pid*.log
+replay_pid*.log
+
+# Signing material must never be committed
+*.jks
+*.keystore
+keystore.properties
+
+# IDE and operating-system files
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Keep the published installable binary in dist/
+*.apk
+!dist/*.apk
+*.aab

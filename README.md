@@ -1,0 +1,124 @@
+# 按键助手 · Key Assistant
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Android](https://img.shields.io/badge/Android-7.0%2B-brightgreen.svg)](https://www.android.com/)
+[![Release](https://img.shields.io/github/v/release/Stevenchou1898/key-assistant.svg)](https://github.com/Stevenchou1898/key-assistant/releases)
+
+一个完全离线、无广告、无试用限制的 Android 音量键快捷工具。它可以将音量加、音量减映射为熄屏或打开电源菜单，支持摇一摇唤醒，并在常驻通知中提供四个快捷操作。
+
+[下载最新 APK](https://github.com/Stevenchou1898/key-assistant/releases/latest) · [查看使用示例](docs/usage-examples.md) · [English](README_EN.md)
+
+v1.1.0 APK SHA-256：`8dda0466fcbd4fa7df2543867533566f7377eddd3dea55953fca018a2ffb46b2`
+
+## 功能
+
+- 音量加、音量减独立映射：熄屏、电源菜单或保留系统音量功能。
+- 系统音量面板与按键音反馈。
+- 六个等级的摇一摇唤醒；默认只在熄屏时监听，增强模式可在亮屏时监听。
+- 常驻通知中的四个快捷按钮：熄屏、电源菜单、音量加、音量减。
+- 可选忽略电池优化，减少后台被系统限制的情况。
+- 开机后仅在用户已开启无障碍服务时恢复服务。
+- 简体中文与英文界面。
+- 无广告、无统计追踪、无许可证验证、无使用时长限制、无联网权限。
+
+## 隐私与权限
+
+应用不包含 `INTERNET` 权限，也不会读取屏幕内容、联系人或个人文件。所有设置仅保存在本机。
+
+| 权限 | 用途 |
+| --- | --- |
+| 无障碍服务 | 接收音量键事件并执行系统快捷操作；不读取屏幕内容。 |
+| 通知 | 显示常驻服务状态与四个快捷按钮。Android 13 及以上需用户授权。 |
+| 唤醒锁 | 摇一摇唤醒屏幕，唤醒后自动释放。 |
+| 忽略电池优化 | 用户主动开启时，降低后台中断概率。 |
+| 开机接收 | 用户已启用无障碍服务时，开机后恢复服务。 |
+
+## 快速开始
+
+1. 从 [Releases](https://github.com/Stevenchou1898/key-assistant/releases/latest) 下载并安装 `key-assistant-v1.1.0.apk`。
+2. 打开应用，按引导进入系统设置，开启“按键助手”的无障碍服务。
+3. Android 13 及以上允许通知权限；如需降低后台限制，可选择忽略电池优化。
+4. 返回应用，设置音量键动作和摇一摇灵敏度。
+
+详细操作、配置示例和常见问题见 [使用示例](docs/usage-examples.md)。
+
+## 从源码构建
+
+### 环境
+
+- JDK 17
+- Android SDK Platform 35
+- Android SDK Build Tools 34.0.0
+- Gradle Wrapper 8.10（已包含在仓库中）
+
+在 `local.properties` 中配置本机 SDK 路径；此文件已被 Git 忽略。
+
+```properties
+sdk.dir=/path/to/Android/Sdk
+```
+
+Windows：
+
+```powershell
+.\gradlew.bat assembleDebug
+.\gradlew.bat assembleRelease
+```
+
+macOS / Linux：
+
+```bash
+./gradlew assembleDebug
+./gradlew assembleRelease
+```
+
+未配置签名环境变量时，`assembleRelease` 生成的是**未签名** Release APK，适合 CI 或自行签名，不能直接覆盖安装已发布版本。日常体验请安装 Debug APK，或使用 Releases 中已签名的成品。
+
+### 自行签名 Release
+
+签名密钥不会进入仓库。通过环境变量提供密钥信息：
+
+```bash
+export KEY_ASSISTANT_KEYSTORE=/secure/path/release.jks
+export KEY_ASSISTANT_STORE_PASSWORD='your-store-password'
+export KEY_ASSISTANT_KEY_ALIAS='your-key-alias'
+export KEY_ASSISTANT_KEY_PASSWORD='your-key-password'
+
+./gradlew assembleRelease
+```
+
+签名后的 APK 位于 `app/build/outputs/apk/release/`。
+
+## 项目结构
+
+```text
+app/src/main/
+├── AndroidManifest.xml
+├── java/com/powerbuttonxml/clean/
+│   ├── MainActivity.java               # 设置页面
+│   ├── OnboardActivity.java            # 首次使用引导
+│   ├── PowerButtonService.java         # 按键映射、传感器与常驻通知
+│   ├── NotificationActionReceiver.java # 通知快捷按钮
+│   ├── BootReceiver.java               # 开机恢复
+│   ├── Prefs.java                      # 本机设置存储
+│   ├── SystemUtils.java                # 系统权限与设置跳转
+│   └── Ui.java                         # 原生界面辅助代码
+└── res/                                # 图标、布局、字符串与主题
+```
+
+项目使用原生 Java 构建，不依赖 AndroidX 或任何第三方运行时 SDK。
+
+## 兼容性说明
+
+- 最低支持 Android 7.0（API 24），目标 API 35。
+- 音量键拦截依赖系统无障碍服务，部分厂商系统可能限制后台服务。
+- 熄屏、电源菜单和音量面板的实际表现由设备系统版本与厂商实现决定。
+- 摇一摇需要加速度传感器；息屏监听可用性可能受厂商省电策略影响。
+- 使用通知快捷按钮时，请先确认无障碍服务正在运行。
+
+## 贡献
+
+欢迎提交 Issue 或 Pull Request。贡献时请保持应用离线、无广告、无追踪，不要提交签名密钥、密码、`local.properties` 或本机构建产物。修改核心行为时请说明测试设备与 Android 版本。
+
+## 许可证
+
+本项目基于 [MIT License](LICENSE) 开源。
