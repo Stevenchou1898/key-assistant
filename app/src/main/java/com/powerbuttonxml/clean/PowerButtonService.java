@@ -13,6 +13,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
+import android.content.res.Configuration;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -73,6 +74,11 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     };
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase));
+    }
+
+    @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
@@ -117,9 +123,23 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         super.onDestroy();
     }
 
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (instance == this) {
+            startInForeground();
+        }
+    }
+
     private final SharedPreferences.OnSharedPreferenceChangeListener preferenceListener =
             (sharedPreferences, key) -> handler.post(() -> {
                 if (instance == this) {
+                    if ("language".equals(key)) {
+                        LocaleHelper.applyLanguage(this);
+                        // Refresh immediately on legacy devices; Android 13+
+                        // also refreshes through onConfigurationChanged below.
+                        startInForeground();
+                    }
                     reloadSettings();
                 }
             });

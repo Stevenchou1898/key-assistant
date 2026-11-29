@@ -20,6 +20,10 @@
     <string name="permission_required">Not enabled</string>
     <string name="main_title">Key Assistant</string>
     <string name="main_subtitle">Unlimited · Ad-free · Fully offline</string>
+    <string name="language">Language</string>
+    <string name="language_system">Follow system</string>
+    <string name="language_zh">简体中文</string>
+    <string name="language_en">English</string>
     <string name="status_active">Service running</string>
     <string name="status_inactive">Accessibility service is off</string>
     <string name="status_ready">Everything is permanently unlocked</string>
@@ -58,5 +62,5 @@
     <string name="done">Done</string>
     <string name="about">About</string>
     <string name="about_body">Key Assistant is a focused tool for common system shortcuts. Map volume up or down to turn off the screen or open the power menu, or use the buttons in its persistent notification for quick access.\n\nIt also offers six shake-to-wake sensitivity levels, optional battery-optimization exemption, and an enhanced mode for better background stability.\n\nThe app works entirely offline. It contains no ads, analytics, license checks, or usage-time limits. It reads only key and sensor events, never screen content, and does not collect or upload personal data.</string>
-    <string name="version">Version 1.1.0</string>
+    <string name="version">Version 1.1.1</string>
 </resources>

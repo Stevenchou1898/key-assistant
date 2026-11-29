@@ -16,7 +16,7 @@ A fully offline Android shortcut utility with no ads, analytics, licensing check
 - Four persistent-notification shortcuts: screen off, power menu, volume up, and volume down.
 - Optional battery-optimization exemption.
 - Service restoration after boot only when the user has already enabled accessibility.
-- Simplified Chinese and English UI.
+- Simplified Chinese and English UI, with an in-app Follow system / 简体中文 / English selector.
 - Native Java implementation with no third-party runtime SDKs.
 
 ## Build

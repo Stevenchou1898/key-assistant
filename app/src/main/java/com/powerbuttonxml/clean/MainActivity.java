@@ -1,6 +1,7 @@
 package com.powerbuttonxml.clean;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.os.Build;
@@ -26,6 +27,11 @@ public class MainActivity extends Activity {
     private boolean updatingBatterySwitch;
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         buildScreen();
@@ -44,6 +50,7 @@ public class MainActivity extends Activity {
 
         content.addView(header());
         content.addView(statusCard());
+        content.addView(languageCard());
         content.addView(Ui.sectionTitle(this, getString(R.string.gesture_settings)));
         content.addView(gestureCard());
         content.addView(Ui.sectionTitle(this, getString(R.string.quick_actions)));
@@ -92,6 +99,29 @@ public class MainActivity extends Activity {
         settings.setLayoutParams(params);
         settings.setOnClickListener(v -> SystemUtils.openAccessibilitySettings(this));
         card.addView(settings);
+        return card;
+    }
+
+    private LinearLayout languageCard() {
+        LinearLayout card = Ui.card(this);
+        String[] languages = {
+                getString(R.string.language_system),
+                getString(R.string.language_zh),
+                getString(R.string.language_en)
+        };
+        card.addView(spinnerRow(getString(R.string.language), languages,
+                Prefs.language(this), position -> {
+                    if (Prefs.language(this) == position) {
+                        return;
+                    }
+                    Prefs.setLanguage(this, position);
+                    LocaleHelper.applyLanguage(this);
+                    // The platform locale manager recreates the activity on
+                    // Android 13+. Older versions need an explicit recreation.
+                    if (Build.VERSION.SDK_INT < 33) {
+                        recreate();
+                    }
+                }));
         return card;
     }
 

@@ -2,6 +2,7 @@ package com.powerbuttonxml.clean;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
@@ -24,6 +25,11 @@ public class OnboardActivity extends Activity {
     private TextView permissionStatus;
     private Button actionButton;
     private LinearLayout dots;
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {

@@ -8,12 +8,24 @@ public final class Prefs {
     public static final int SCREEN_OFF = 1;
     public static final int POWER_MENU = 2;
     public static final int NO_ACTION = 3;
+    public static final int LANGUAGE_SYSTEM = 0;
+    public static final int LANGUAGE_ZH = 1;
+    public static final int LANGUAGE_EN = 2;
 
     private Prefs() { }
 
     private static SharedPreferences get(Context context) {
-        return context.getApplicationContext()
+        Context appContext = context.getApplicationContext();
+        return (appContext == null ? context : appContext)
                 .getSharedPreferences("power_button_clean", Context.MODE_PRIVATE);
+    }
+
+    public static int language(Context context) {
+        return get(context).getInt("language", LANGUAGE_SYSTEM);
+    }
+
+    public static void setLanguage(Context context, int value) {
+        get(context).edit().putInt("language", value).apply();
     }
 
     public static int volumeUp(Context context) {
