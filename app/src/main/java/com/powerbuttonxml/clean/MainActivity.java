@@ -146,13 +146,52 @@ public class MainActivity extends Activity {
         card.addView(spinnerRow(getString(R.string.volume_down), actions, Prefs.volumeDown(this) - 1,
                 position -> Prefs.setVolumeDown(this, position + 1)));
 
-        TextView shakeNote = Ui.text(this, getString(R.string.shake_experimental), 12,
+        TextView shakeNote = Ui.text(this, getString(R.string.shake_how_it_works), 12,
                 R.color.text_secondary, false);
         shakeNote.setPadding(0, dp(2), 0, dp(4));
         card.addView(shakeNote);
+        TextView shakeDetail = Ui.text(this, shakeDetailText(Prefs.shakeLevel(this)), 12,
+                R.color.accent, false);
+        shakeDetail.setPadding(0, 0, 0, dp(6));
         card.addView(spinnerRow(getString(R.string.shake_to_wake), shakeLevels,
-                Prefs.shakeLevel(this), position -> Prefs.setShakeLevel(this, position)));
+                Prefs.shakeLevel(this), position -> {
+                    Prefs.setShakeLevel(this, position);
+                    shakeDetail.setText(shakeDetailText(position));
+                }));
+        card.addView(shakeDetail);
         return card;
+    }
+
+    /** Concrete parameters behind each shake level, shown live under the spinner. */
+    private String shakeDetailText(int level) {
+        if (level <= 0) {
+            return getString(R.string.shake_detail_off);
+        }
+        String threshold;
+        String rate;
+        switch (level) {
+            case 1:
+                threshold = "19.0";
+                rate = getString(R.string.shake_rate_ui);
+                break;
+            case 2:
+                threshold = "16.0";
+                rate = getString(R.string.shake_rate_game);
+                break;
+            case 3:
+                threshold = "14.0";
+                rate = getString(R.string.shake_rate_game);
+                break;
+            case 4:
+                threshold = "12.0";
+                rate = getString(R.string.shake_rate_fastest);
+                break;
+            default:
+                threshold = "10.0";
+                rate = getString(R.string.shake_rate_fastest);
+                break;
+        }
+        return getString(R.string.shake_detail_format, threshold, rate);
     }
 
     private View spinnerRow(String labelText, String[] options, int selected,

@@ -32,7 +32,12 @@
     <string name="volume_up">音量加动作</string>
     <string name="volume_down">音量减动作</string>
     <string name="shake_to_wake">摇一摇唤醒</string>
-    <string name="shake_experimental">实验功能 · 亮屏时自动暂停</string>
+    <string name="shake_how_it_works">按加速度偏离重力（约 9.8 m/s²）的幅度判定摇动：阈值越低越灵敏，采样越快越能捕捉快速摇动，每次触发后冷却 0.7 秒。默认仅在熄屏时监听。</string>
+    <string name="shake_detail_off">已关闭 · 不监听传感器，不额外耗电。</string>
+    <string name="shake_detail_format">触发阈值 %1$s m/s² · 采样 %2$s · 冷却 0.7 秒</string>
+    <string name="shake_rate_ui">约 16 Hz（UI 档）</string>
+    <string name="shake_rate_game">50 Hz（游戏档）</string>
+    <string name="shake_rate_fastest">设备最快档</string>
     <string name="action_screen_off">熄屏</string>
     <string name="action_power_menu">打开电源菜单</string>
     <string name="action_no_action">不处理（禁用映射）</string>
@@ -62,5 +67,5 @@
     <string name="done">完成</string>
     <string name="about">应用介绍</string>
     <string name="about_body">按键助手是一款专注于系统快捷操作的工具。你可以把音量加、音量减分别映射为熄屏或打开电源菜单，也可以使用常驻通知中的按钮快速完成这些操作。\n\n支持多档灵敏度摇一摇唤醒，并可开启电池优化豁免和增强模式来提升后台稳定性。\n\n应用完全离线运行，不包含广告、统计追踪、许可证验证或使用时长限制；只读取按键和传感器事件，不读取屏幕内容，不收集或上传个人数据。</string>
-    <string name="version">版本 1.1.1</string>
+    <string name="version">版本 1.1.2</string>
 </resources>

@@ -73,10 +73,12 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         }
     };
 
-    @Override
-    protected void attachBaseContext(Context newBase) {
-        super.attachBaseContext(LocaleHelper.wrap(newBase));
-    }
+    // NOTE: do not override attachBaseContext here. Wrapping the base context of
+    // an AccessibilityService with createConfigurationContext interferes with the
+    // framework's key-event filtering binding on some devices, which broke volume
+    // key mapping after a language switch in v1.1.1. The service keeps its original
+    // base context; notification strings are localized through a derived context
+    // in startInForeground()/createNotificationChannel() instead.
 
     @Override
     protected void onServiceConnected() {
@@ -135,9 +137,10 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
             (sharedPreferences, key) -> handler.post(() -> {
                 if (instance == this) {
                     if ("language".equals(key)) {
-                        LocaleHelper.applyLanguage(this);
-                        // Refresh immediately on legacy devices; Android 13+
-                        // also refreshes through onConfigurationChanged below.
+                        // Only rebuild the notification with localized strings.
+                        // The activity already applied the app locale; mutating
+                        // this service's own resources or base context is avoided
+                        // so key-event filtering stays intact.
                         startInForeground();
                     }
                     reloadSettings();
@@ -348,10 +351,16 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     }
 
     private void configureAccessibility() {
-        AccessibilityServiceInfo info = new AccessibilityServiceInfo();
-        info.eventTypes = 0;
-        info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC;
-        info.notificationTimeout = 50;
+        // Preserve the XML-derived configuration and only ensure the key-event
+        // filter flag is set. Replacing the whole AccessibilityServiceInfo can
+        // reset flags the system relies on to route volume keys to this service.
+        AccessibilityServiceInfo info = getServiceInfo();
+        if (info == null) {
+            info = new AccessibilityServiceInfo();
+            info.eventTypes = 0;
+            info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC;
+            info.notificationTimeout = 50;
+        }
         info.flags |= AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
         setServiceInfo(info);
     }
@@ -361,15 +370,19 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         if (manager == null) {
             return;
         }
+        Context strings = LocaleHelper.wrap(this);
         NotificationChannel channel = new NotificationChannel(
-                CHANNEL_ID, getString(R.string.notification_channel),
+                CHANNEL_ID, strings.getString(R.string.notification_channel),
                 NotificationManager.IMPORTANCE_LOW);
-        channel.setDescription(getString(R.string.notification_channel_desc));
+        channel.setDescription(strings.getString(R.string.notification_channel_desc));
         channel.setShowBadge(false);
         manager.createNotificationChannel(channel);
     }
 
     private void startInForeground() {
+        // Localized strings come from a derived context so the service's own base
+        // context (and therefore key-event filtering) is never replaced.
+        Context strings = LocaleHelper.wrap(this);
         Intent openApp = new Intent(this, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent contentIntent = PendingIntent.getActivity(this, 0, openApp,
@@ -388,9 +401,9 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         RemoteViews expandedViews = new RemoteViews(
                 getPackageName(), R.layout.notification_actions_expanded);
         expandedViews.setTextViewText(R.id.notification_expanded_title,
-                getString(R.string.notification_title));
+                strings.getString(R.string.notification_title));
         expandedViews.setTextViewText(R.id.notification_expanded_text,
-                getString(R.string.notification_text));
+                strings.getString(R.string.notification_text));
 
         bindNotificationAction(compactViews, expandedViews,
                 R.id.notification_screen_off, R.drawable.ic_action_screen_off,
@@ -407,8 +420,8 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
 
         Notification notification = builder
                 .setSmallIcon(R.drawable.ic_stat_power)
-                .setContentTitle(getString(R.string.notification_title))
-                .setContentText(getString(R.string.notification_text))
+                .setContentTitle(strings.getString(R.string.notification_title))
+                .setContentText(strings.getString(R.string.notification_text))
                 .setContentIntent(contentIntent)
                 .setOngoing(true)
                 .setDefaults(0)
