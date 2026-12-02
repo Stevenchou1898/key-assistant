@@ -341,8 +341,14 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
 
     @Override
     public void onSensorChanged(SensorEvent event) {
+        // Screen-state gating is handled by register/unregister in applySensorState
+        // (the sensor is only registered while the screen is off, or always in
+        // enhanced mode). Do NOT gate on screenOn here: the previous
+        // "!screenOn && !enhancedMode" clause discarded exactly the screen-off
+        // events normal mode relies on, so shake-to-wake never fired unless
+        // enhanced mode was enabled.
         if (event == null || event.values == null || event.values.length < 3
-                || shakeLevel == 0 || !screenOn && !enhancedMode) {
+                || shakeLevel == 0) {
             return;
         }
         float x = event.values[0];
