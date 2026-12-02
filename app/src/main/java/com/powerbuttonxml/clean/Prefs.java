@@ -67,4 +67,12 @@ public final class Prefs {
     public static void setEnhancedMode(Context context, boolean value) {
         get(context).edit().putBoolean("enhanced_mode", value).apply();
     }
+
+    public static boolean notificationPrompted(Context context) {
+        return get(context).getBoolean("notification_prompted", false);
+    }
+
+    public static void setNotificationPrompted(Context context, boolean value) {
+        get(context).edit().putBoolean("notification_prompted", value).apply();
+    }
 }

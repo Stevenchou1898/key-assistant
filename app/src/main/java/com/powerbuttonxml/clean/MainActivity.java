@@ -1,7 +1,9 @@
 package com.powerbuttonxml.clean;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.os.Build;
@@ -25,6 +27,7 @@ import java.util.Arrays;
 /** Main settings screen, with only local controls and no ad placeholders. */
 public class MainActivity extends Activity {
     private boolean updatingBatterySwitch;
+    private boolean updatingNotificationSwitch;
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -35,6 +38,28 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         buildScreen();
+        maybeRequestNotificationPermission();
+    }
+
+    /**
+     * Notifications power the persistent quick-action toolbar, so ask for the
+     * permission proactively on first entry (Android 13+). Users who skipped
+     * onboarding still get the prompt; the in-app switch lets them retry later.
+     */
+    private void maybeRequestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33
+                && !Prefs.notificationPrompted(this)
+                && !SystemUtils.isNotificationEnabled(this)) {
+            Prefs.setNotificationPrompted(this, true);
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 20);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+            int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        updateStatus();
     }
 
     private void buildScreen() {
@@ -257,6 +282,28 @@ public class MainActivity extends Activity {
 
     private LinearLayout reliabilityCard() {
         LinearLayout card = Ui.card(this);
+        Switch notification = new Switch(this);
+        LinearLayout notificationRow = switchRow(getString(R.string.notification_toggle_title),
+                getString(R.string.notification_toggle_detail), notification);
+        notification.setTag("notification_switch");
+        notification.setChecked(SystemUtils.isNotificationEnabled(this));
+        notification.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (updatingNotificationSwitch) {
+                return;
+            }
+            if (isChecked && !SystemUtils.isNotificationEnabled(this)) {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 20);
+                } else {
+                    SystemUtils.openNotificationSettings(this);
+                }
+            } else if (!isChecked) {
+                // The platform does not allow revoking the permission programmatically;
+                // take the user to the system notification settings instead.
+                SystemUtils.openNotificationSettings(this);
+            }
+        });
+        card.addView(notificationRow);
         card.addView(switchRow(getString(R.string.battery_title),
                 getString(R.string.battery_detail), null));
         Switch enhanced = new Switch(this);
@@ -344,6 +391,13 @@ public class MainActivity extends Activity {
             ((Switch) battery).setChecked(SystemUtils.isBatteryOptimizationIgnored(this));
         }
         updatingBatterySwitch = false;
+
+        updatingNotificationSwitch = true;
+        View notification = content.findViewWithTag("notification_switch");
+        if (notification instanceof Switch) {
+            ((Switch) notification).setChecked(SystemUtils.isNotificationEnabled(this));
+        }
+        updatingNotificationSwitch = false;
     }
 
     private int dp(int value) {

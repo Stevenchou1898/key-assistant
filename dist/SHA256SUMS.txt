@@ -3,3 +3,4 @@ badb8a72e4fb7bbfc17de908ecfc02dab5b314dcb9c9b76725af20d13dcc2c05  key-assistant-
 7cc82011f4488960ae6a315293d2791c9c5b68abeed2fb8b61858059d0af459a  key-assistant-v1.1.2.apk
 fcfc0eb455673365b717dbf8e543b57a6bbeea5f2bcdfabe0fffca69539e22bd  key-assistant-v1.1.3.apk
 13561ca46bb466d27048066ed93c43a2e7e389ee07ef446c885114083b25bdb4  key-assistant-v1.1.4.apk
+635edfbc81ba765dc6778c82eaa6677f6e4ac0d6f4223745e8eaf124ba925749  key-assistant-v1.1.5.apk
