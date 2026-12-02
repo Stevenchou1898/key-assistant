@@ -1,7 +1,6 @@
 package com.powerbuttonxml.clean;
 
 import android.accessibilityservice.AccessibilityService;
-import android.accessibilityservice.AccessibilityServiceInfo;
 import android.view.accessibility.AccessibilityEvent;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -39,7 +38,7 @@ import android.widget.RemoteViews;
 public class PowerButtonService extends AccessibilityService implements SensorEventListener {
     public static final String CHANNEL_ID = "power_button_service";
     private static final int NOTIFICATION_ID = 1001;
-    private static final long SHAKE_COOLDOWN_MS = 700L;
+    private static final long SHAKE_COOLDOWN_MS = 500L;
 
     // Assigned only for quick-action calls from MainActivity; never used as
     // persistent state. A stale reference is cleared in onDestroy.
@@ -50,6 +49,10 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     private SensorManager sensorManager;
     private Sensor accelerometer;
     private PowerManager.WakeLock shakeWakeLock;
+    // Keeps the CPU awake while listening for a shake with the screen off, so a
+    // light bump is delivered immediately instead of waiting for the next doze
+    // maintenance window. Held only during screen-off shake listening.
+    private PowerManager.WakeLock cpuWakeLock;
     private boolean screenOn = true;
     private boolean sensorRegistered;
     private float shakeThreshold = Float.MAX_VALUE;
@@ -87,13 +90,22 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         preferences = getSharedPreferences("power_button_clean", MODE_PRIVATE);
         preferences.registerOnSharedPreferenceChangeListener(preferenceListener);
 
-        configureAccessibility();
+        // Key-event filtering is declared entirely in the service XML
+        // (canRequestFilterKeyEvents + flagRequestFilterKeyEvents). Do not call
+        // setServiceInfo here: rebuilding the info at runtime reset flags on some
+        // OEM accessibility managers and stopped volume keys from being routed.
         createNotificationChannel();
         startInForeground();
 
         sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
-        accelerometer = sensorManager == null ? null
-                : sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        if (sensorManager != null) {
+            // Prefer the wake-up variant so events are delivered even when the
+            // application processor would otherwise be suspended.
+            accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER, true);
+            if (accelerometer == null) {
+                accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+            }
+        }
         PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
         if (powerManager != null) {
             // Matches the original mechanism: wake the display, then release the
@@ -103,6 +115,9 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
                             | PowerManager.SCREEN_BRIGHT_WAKE_LOCK
                             | PowerManager.ON_AFTER_RELEASE,
                     "PowerButtonClean:ShakeWake");
+            cpuWakeLock = powerManager.newWakeLock(
+                    PowerManager.PARTIAL_WAKE_LOCK, "PowerButtonClean:ShakeCpu");
+            cpuWakeLock.setReferenceCounted(false);
         }
 
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
@@ -119,6 +134,7 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         unregisterScreenReceiver();
         unregisterSensor();
         releaseShakeWakeLock();
+        releaseCpuWakeLock();
         if (instance == this) {
             instance = null;
         }
@@ -155,23 +171,25 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         volumeDownAction = preferences.getInt("volume_down", Prefs.POWER_MENU);
         shakeLevel = preferences.getInt("shake_level", 0);
         enhancedMode = preferences.getBoolean("enhanced_mode", false);
-        // The original app exposes six levels, including two medium and two
-        // high levels. Sensor sampling rates distinguish the paired levels.
+        // Thresholds and sampling rates mirror the original app exactly. The
+        // detector triggers when the combined acceleration rises ABOVE gravity by
+        // more than the threshold; High 2 (0.1 m/s²) is sensitive enough that a
+        // light bump of the table wakes the screen.
         switch (shakeLevel) {
             case 1:
-                shakeThreshold = 19.0f;
+                shakeThreshold = 50.0f;
                 break;
             case 2:
-                shakeThreshold = 16.0f;
+                shakeThreshold = 5.0f;
                 break;
             case 3:
-                shakeThreshold = 14.0f;
+                shakeThreshold = 6.0f;
                 break;
             case 4:
-                shakeThreshold = 12.0f;
+                shakeThreshold = 2.1f;
                 break;
             case 5:
-                shakeThreshold = 10.0f;
+                shakeThreshold = 0.1f;
                 break;
             default:
                 shakeThreshold = Float.MAX_VALUE;
@@ -258,26 +276,35 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     private void applySensorState() {
         boolean shouldListen = accelerometer != null && sensorManager != null
                 && shakeLevel > 0 && (enhancedMode || !screenOn);
+        // Keep the CPU awake only while listening with the screen off; when the
+        // screen is on the processor is already awake.
+        if (shouldListen && !screenOn) {
+            acquireCpuWakeLock();
+        } else {
+            releaseCpuWakeLock();
+        }
         if (shouldListen == sensorRegistered) {
             return;
         }
         if (shouldListen) {
+            // Sampling rates mirror the original app: the two high levels use the
+            // game rate (50 Hz), which is fast enough to catch a quick bump.
             int samplingPeriod;
             switch (shakeLevel) {
                 case 1:
-                    samplingPeriod = SensorManager.SENSOR_DELAY_UI;
+                    samplingPeriod = SensorManager.SENSOR_DELAY_NORMAL;
                     break;
                 case 2:
-                    samplingPeriod = SensorManager.SENSOR_DELAY_GAME;
+                    samplingPeriod = SensorManager.SENSOR_DELAY_NORMAL;
                     break;
                 case 3:
-                    samplingPeriod = SensorManager.SENSOR_DELAY_GAME;
+                    samplingPeriod = SensorManager.SENSOR_DELAY_UI;
                     break;
                 case 4:
-                    samplingPeriod = SensorManager.SENSOR_DELAY_FASTEST;
+                    samplingPeriod = SensorManager.SENSOR_DELAY_GAME;
                     break;
                 default:
-                    samplingPeriod = SensorManager.SENSOR_DELAY_FASTEST;
+                    samplingPeriod = SensorManager.SENSOR_DELAY_GAME;
                     break;
             }
             sensorRegistered = sensorManager.registerListener(
@@ -292,6 +319,24 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
             sensorManager.unregisterListener(this);
         }
         sensorRegistered = false;
+        releaseCpuWakeLock();
+    }
+
+    private void acquireCpuWakeLock() {
+        if (cpuWakeLock != null && !cpuWakeLock.isHeld()) {
+            try {
+                cpuWakeLock.acquire();
+            } catch (RuntimeException ignored) {
+                // A manufacturer restriction can reject the wake lock; shake
+                // detection still works while the CPU happens to be awake.
+            }
+        }
+    }
+
+    private void releaseCpuWakeLock() {
+        if (cpuWakeLock != null && cpuWakeLock.isHeld()) {
+            cpuWakeLock.release();
+        }
     }
 
     @Override
@@ -304,9 +349,11 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         float y = event.values[1];
         float z = event.values[2];
         float magnitude = (float) Math.sqrt(x * x + y * y + z * z);
-        float accelerationChange = Math.abs(magnitude - 9.80665f);
+        // Same detection as the original app: trigger only when the combined
+        // acceleration rises above gravity by more than the threshold.
+        float deviation = magnitude - 9.80665f;
         long now = System.currentTimeMillis();
-        if (accelerationChange > shakeThreshold && now - lastShakeAt >= SHAKE_COOLDOWN_MS) {
+        if (deviation > shakeThreshold && now - lastShakeAt >= SHAKE_COOLDOWN_MS) {
             lastShakeAt = now;
             wakeScreen();
         }
@@ -341,28 +388,14 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
-        // Event types are disabled in the service configuration. Key events
-        // arrive through onKeyEvent instead of this callback.
+        // Accessibility events are not used; volume keys arrive through onKeyEvent.
+        // The XML requests typeAllMask only so the service is treated as active by
+        // OEM accessibility managers, with packageNames limited to our own app.
     }
 
     @Override
     public void onInterrupt() {
         // There is no feedback stream to interrupt, but the callback is required.
-    }
-
-    private void configureAccessibility() {
-        // Preserve the XML-derived configuration and only ensure the key-event
-        // filter flag is set. Replacing the whole AccessibilityServiceInfo can
-        // reset flags the system relies on to route volume keys to this service.
-        AccessibilityServiceInfo info = getServiceInfo();
-        if (info == null) {
-            info = new AccessibilityServiceInfo();
-            info.eventTypes = 0;
-            info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC;
-            info.notificationTimeout = 50;
-        }
-        info.flags |= AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
-        setServiceInfo(info);
     }
 
     private void createNotificationChannel() {

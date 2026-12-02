@@ -8,7 +8,7 @@
 
 [下载最新 APK](https://github.com/Stevenchou1898/key-assistant/releases/latest) · [查看使用示例](docs/usage-examples.md) · [English](README_EN.md)
 
-v1.1.2 APK SHA-256：`7cc82011f4488960ae6a315293d2791c9c5b68abeed2fb8b61858059d0af459a`
+v1.1.3 APK SHA-256：`fcfc0eb455673365b717dbf8e543b57a6bbeea5f2bcdfabe0fffca69539e22bd`
 
 ## 功能
 
@@ -35,7 +35,7 @@ v1.1.2 APK SHA-256：`7cc82011f4488960ae6a315293d2791c9c5b68abeed2fb8b61858059d0
 
 ## 快速开始
 
-1. 从 [Releases](https://github.com/Stevenchou1898/key-assistant/releases/latest) 下载并安装 `key-assistant-v1.1.2.apk`。
+1. 从 [Releases](https://github.com/Stevenchou1898/key-assistant/releases/latest) 下载并安装 `key-assistant-v1.1.3.apk`。
 2. 打开应用，按引导进入系统设置，开启“按键助手”的无障碍服务。
 3. Android 13 及以上允许通知权限；如需降低后台限制，可选择忽略电池优化。
 4. 返回应用，设置音量键动作和摇一摇灵敏度。

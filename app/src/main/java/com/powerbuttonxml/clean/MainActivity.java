@@ -171,24 +171,24 @@ public class MainActivity extends Activity {
         String rate;
         switch (level) {
             case 1:
-                threshold = "19.0";
-                rate = getString(R.string.shake_rate_ui);
+                threshold = "50.0";
+                rate = getString(R.string.shake_rate_normal);
                 break;
             case 2:
-                threshold = "16.0";
-                rate = getString(R.string.shake_rate_game);
+                threshold = "5.0";
+                rate = getString(R.string.shake_rate_normal);
                 break;
             case 3:
-                threshold = "14.0";
-                rate = getString(R.string.shake_rate_game);
+                threshold = "6.0";
+                rate = getString(R.string.shake_rate_ui);
                 break;
             case 4:
-                threshold = "12.0";
-                rate = getString(R.string.shake_rate_fastest);
+                threshold = "2.1";
+                rate = getString(R.string.shake_rate_game);
                 break;
             default:
-                threshold = "10.0";
-                rate = getString(R.string.shake_rate_fastest);
+                threshold = "0.1";
+                rate = getString(R.string.shake_rate_game);
                 break;
         }
         return getString(R.string.shake_detail_format, threshold, rate);

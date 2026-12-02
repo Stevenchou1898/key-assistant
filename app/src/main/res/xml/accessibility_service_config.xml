@@ -1,8 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Key-event filtering must be declared in XML. canRequestFilterKeyEvents is the
+  canonical attribute the platform (and several OEM accessibility managers) read
+  when deciding whether to route volume keys to this service; relying only on the
+  accessibilityFlags bit proved unreliable on some devices. accessibilityEventTypes
+  is set to typeAllMask so the service is treated as active, while packageNames is
+  limited to our own package to avoid processing other apps' events. Key events are
+  still delivered globally. Window content retrieval stays disabled for privacy.
+-->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityFlags="flagRequestFilterKeyEvents"
+    android:accessibilityEventTypes="typeAllMask"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:canPerformGestures="false"
+    android:accessibilityFlags="flagRequestFilterKeyEvents"
+    android:canRequestFilterKeyEvents="true"
     android:canRetrieveWindowContent="false"
+    android:canPerformGestures="false"
     android:description="@string/accessibility_description"
-    android:notificationTimeout="50" />
+    android:notificationTimeout="100"
+    android:packageNames="com.powerbuttonxml.clean" />

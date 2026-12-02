@@ -32,12 +32,12 @@
     <string name="volume_up">Volume up action</string>
     <string name="volume_down">Volume down action</string>
     <string name="shake_to_wake">Shake to wake</string>
-    <string name="shake_how_it_works">A shake is detected from how far acceleration deviates from gravity (~9.8 m/s²). Lower threshold = more sensitive; faster sampling catches quicker shakes. 0.7 s cooldown after each trigger. Listens only while the screen is off by default.</string>
+    <string name="shake_how_it_works">A shake is detected when the combined acceleration rises above gravity (~9.8 m/s²). Lower threshold = more sensitive; High 2 is just 0.1 m/s², so a light bump of the table wakes the screen. 0.5 s cooldown after each trigger. While listening with the screen off, the CPU is kept awake for an instant response.</string>
     <string name="shake_detail_off">Off · No sensor listening, no extra battery use.</string>
-    <string name="shake_detail_format">Trigger threshold %1$s m/s² · Sampling %2$s · 0.7 s cooldown</string>
+    <string name="shake_detail_format">Trigger threshold %1$s m/s² · Sampling %2$s · 0.5 s cooldown</string>
+    <string name="shake_rate_normal">~5 Hz (normal rate)</string>
     <string name="shake_rate_ui">~16 Hz (UI rate)</string>
     <string name="shake_rate_game">50 Hz (game rate)</string>
-    <string name="shake_rate_fastest">Fastest (device max)</string>
     <string name="action_screen_off">Turn off screen</string>
     <string name="action_power_menu">Open power menu</string>
     <string name="action_no_action">No action (disable mapping)</string>
@@ -67,5 +67,5 @@
     <string name="done">Done</string>
     <string name="about">About</string>
     <string name="about_body">Key Assistant is a focused tool for common system shortcuts. Map volume up or down to turn off the screen or open the power menu, or use the buttons in its persistent notification for quick access.\n\nIt also offers six shake-to-wake sensitivity levels, optional battery-optimization exemption, and an enhanced mode for better background stability.\n\nThe app works entirely offline. It contains no ads, analytics, license checks, or usage-time limits. It reads only key and sensor events, never screen content, and does not collect or upload personal data.</string>
-    <string name="version">Version 1.1.2</string>
+    <string name="version">Version 1.1.3</string>
 </resources>
