@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bright accent chip so notification action icons stay visible on both the
+     light and dark notification shade. Icons/labels use a dark fill on top. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/accent" />
+    <corners android:radius="14dp" />
+</shape>

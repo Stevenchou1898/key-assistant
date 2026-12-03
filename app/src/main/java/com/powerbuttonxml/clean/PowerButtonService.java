@@ -433,29 +433,27 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
             builder = new Notification.Builder(this);
         }
         // The platform template displays only three standard action buttons. A
-        // custom layout keeps all four shortcuts visible, with labels when the
-        // notification is expanded and a compact icon row when it is collapsed.
+        // custom layout keeps all four shortcuts visible. Title/text are drawn by
+        // DecoratedCustomViewStyle so they adapt to the shade theme; the action
+        // chips use a bright accent background with dark icons/labels to stay
+        // visible on both light and dark notification shades.
         RemoteViews compactViews = new RemoteViews(
                 getPackageName(), R.layout.notification_actions_compact);
         RemoteViews expandedViews = new RemoteViews(
                 getPackageName(), R.layout.notification_actions_expanded);
-        expandedViews.setTextViewText(R.id.notification_expanded_title,
-                strings.getString(R.string.notification_title));
-        expandedViews.setTextViewText(R.id.notification_expanded_text,
-                strings.getString(R.string.notification_text));
 
         bindNotificationAction(compactViews, expandedViews,
-                R.id.notification_screen_off, R.drawable.ic_action_screen_off,
-                NotificationActionReceiver.ACTION_SCREEN_OFF, 1);
+                R.id.notification_screen_off, R.id.notification_screen_off_action,
+                R.drawable.ic_action_screen_off, NotificationActionReceiver.ACTION_SCREEN_OFF, 1);
         bindNotificationAction(compactViews, expandedViews,
-                R.id.notification_power_menu, R.drawable.ic_action_power,
-                NotificationActionReceiver.ACTION_POWER_MENU, 2);
+                R.id.notification_power_menu, R.id.notification_power_menu_action,
+                R.drawable.ic_action_power, NotificationActionReceiver.ACTION_POWER_MENU, 2);
         bindNotificationAction(compactViews, expandedViews,
-                R.id.notification_volume_down, R.drawable.ic_action_volume_down,
-                NotificationActionReceiver.ACTION_VOLUME_DOWN, 3);
+                R.id.notification_volume_down, R.id.notification_volume_down_action,
+                R.drawable.ic_action_volume_down, NotificationActionReceiver.ACTION_VOLUME_DOWN, 3);
         bindNotificationAction(compactViews, expandedViews,
-                R.id.notification_volume_up, R.drawable.ic_action_volume_up,
-                NotificationActionReceiver.ACTION_VOLUME_UP, 4);
+                R.id.notification_volume_up, R.id.notification_volume_up_action,
+                R.drawable.ic_action_volume_up, NotificationActionReceiver.ACTION_VOLUME_UP, 4);
 
         Notification notification = builder
                 .setSmallIcon(R.drawable.ic_stat_power)
@@ -479,16 +477,19 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     }
 
     private void bindNotificationAction(RemoteViews compactViews,
-            RemoteViews expandedViews, int viewId, int icon,
-            String action, int requestCode) {
+            RemoteViews expandedViews, int iconViewId, int expandedClickViewId,
+            int icon, String action, int requestCode) {
         Intent intent = new Intent(this, NotificationActionReceiver.class);
         intent.setAction(action);
         intent.setPackage(getPackageName());
         PendingIntent pendingIntent = PendingIntent.getBroadcast(this, requestCode,
                 intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        compactViews.setImageViewResource(viewId, icon);
-        compactViews.setOnClickPendingIntent(viewId, pendingIntent);
-        expandedViews.setImageViewResource(viewId, icon);
-        expandedViews.setOnClickPendingIntent(viewId, pendingIntent);
+        // Compact: the ImageButton is both icon and click target.
+        compactViews.setImageViewResource(iconViewId, icon);
+        compactViews.setOnClickPendingIntent(iconViewId, pendingIntent);
+        // Expanded: the icon lives inside a chip container; make the whole chip
+        // clickable while setting the image on the inner ImageView.
+        expandedViews.setImageViewResource(iconViewId, icon);
+        expandedViews.setOnClickPendingIntent(expandedClickViewId, pendingIntent);
     }
 }

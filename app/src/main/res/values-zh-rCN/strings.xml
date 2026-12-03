@@ -72,5 +72,5 @@
     <string name="done">完成</string>
     <string name="about">应用介绍</string>
     <string name="about_body">按键助手是一款专注于系统快捷操作的工具。你可以把音量加、音量减分别映射为熄屏或打开电源菜单，也可以使用常驻通知中的按钮快速完成这些操作。\n\n支持多档灵敏度摇一摇唤醒，并可开启电池优化豁免和增强模式来提升后台稳定性。\n\n应用完全离线运行，不包含广告、统计追踪、许可证验证或使用时长限制；只读取按键和传感器事件，不读取屏幕内容，不收集或上传个人数据。</string>
-    <string name="version">版本 1.1.6</string>
+    <string name="version">版本 1.1.7</string>
 </resources>

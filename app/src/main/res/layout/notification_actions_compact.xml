@@ -1,48 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="48dp"
+    android:layout_height="wrap_content"
     android:orientation="horizontal"
-    android:paddingStart="12dp"
-    android:paddingEnd="12dp">
+    android:paddingStart="8dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="6dp">
 
     <ImageButton
         android:id="@+id/notification_screen_off"
         android:layout_width="0dp"
-        android:layout_height="match_parent"
+        android:layout_height="40dp"
+        android:layout_margin="4dp"
         android:layout_weight="1"
-        android:background="@android:color/transparent"
+        android:background="@drawable/bg_notification_chip"
         android:contentDescription="@string/quick_screen_off"
+        android:padding="8dp"
         android:scaleType="centerInside"
         android:src="@drawable/ic_action_screen_off" />
 
     <ImageButton
         android:id="@+id/notification_power_menu"
         android:layout_width="0dp"
-        android:layout_height="match_parent"
+        android:layout_height="40dp"
+        android:layout_margin="4dp"
         android:layout_weight="1"
-        android:background="@android:color/transparent"
+        android:background="@drawable/bg_notification_chip"
         android:contentDescription="@string/quick_power_menu"
+        android:padding="8dp"
         android:scaleType="centerInside"
         android:src="@drawable/ic_action_power" />
 
     <ImageButton
         android:id="@+id/notification_volume_down"
         android:layout_width="0dp"
-        android:layout_height="match_parent"
+        android:layout_height="40dp"
+        android:layout_margin="4dp"
         android:layout_weight="1"
-        android:background="@android:color/transparent"
+        android:background="@drawable/bg_notification_chip"
         android:contentDescription="@string/quick_volume_down"
+        android:padding="8dp"
         android:scaleType="centerInside"
         android:src="@drawable/ic_action_volume_down" />
 
     <ImageButton
         android:id="@+id/notification_volume_up"
         android:layout_width="0dp"
-        android:layout_height="match_parent"
+        android:layout_height="40dp"
+        android:layout_margin="4dp"
         android:layout_weight="1"
-        android:background="@android:color/transparent"
+        android:background="@drawable/bg_notification_chip"
         android:contentDescription="@string/quick_volume_up"
+        android:padding="8dp"
         android:scaleType="centerInside"
         android:src="@drawable/ic_action_volume_up" />
 </LinearLayout>

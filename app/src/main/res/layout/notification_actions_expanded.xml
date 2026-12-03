@@ -1,141 +1,138 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Action chips only. The notification title/text are rendered by the system
+     through DecoratedCustomViewStyle, which adapts to the shade theme. Each chip
+     uses a bright accent background with dark icon/label so it stays visible on
+     both light and dark notification shades. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingStart="16dp"
-    android:paddingTop="12dp"
-    android:paddingEnd="16dp"
-    android:paddingBottom="12dp">
-
-    <TextView
-        android:id="@+id/notification_expanded_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="#FFFFFFFF"
-        android:textSize="15sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/notification_expanded_text"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="3dp"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="#B3FFFFFF"
-        android:textSize="12sp" />
+    android:orientation="horizontal"
+    android:paddingStart="8dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="8dp">
 
     <LinearLayout
-        android:layout_width="match_parent"
+        android:id="@+id/notification_screen_off_action"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:orientation="horizontal">
+        android:layout_margin="4dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_notification_chip"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="8dp">
 
-        <LinearLayout
-            android:layout_width="0dp"
+        <ImageView
+            android:id="@+id/notification_screen_off"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:contentDescription="@string/quick_screen_off"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_action_screen_off" />
+
+        <TextView
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:layout_marginTop="4dp"
             android:gravity="center"
-            android:orientation="vertical">
+            android:maxLines="2"
+            android:text="@string/quick_screen_off"
+            android:textColor="@color/accent_dark"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
-            <ImageButton
-                android:id="@+id/notification_screen_off"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="@android:color/transparent"
-                android:contentDescription="@string/quick_screen_off"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_action_screen_off" />
+    <LinearLayout
+        android:id="@+id/notification_power_menu_action"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_margin="4dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_notification_chip"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="8dp">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:maxLines="2"
-                android:text="@string/quick_screen_off"
-                android:textColor="#FFFFFFFF"
-                android:textSize="11sp" />
-        </LinearLayout>
+        <ImageView
+            android:id="@+id/notification_power_menu"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:contentDescription="@string/quick_power_menu"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_action_power" />
 
-        <LinearLayout
-            android:layout_width="0dp"
+        <TextView
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:layout_marginTop="4dp"
             android:gravity="center"
-            android:orientation="vertical">
+            android:maxLines="2"
+            android:text="@string/quick_power_menu"
+            android:textColor="@color/accent_dark"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
-            <ImageButton
-                android:id="@+id/notification_power_menu"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="@android:color/transparent"
-                android:contentDescription="@string/quick_power_menu"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_action_power" />
+    <LinearLayout
+        android:id="@+id/notification_volume_down_action"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_margin="4dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_notification_chip"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="8dp">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:maxLines="2"
-                android:text="@string/quick_power_menu"
-                android:textColor="#FFFFFFFF"
-                android:textSize="11sp" />
-        </LinearLayout>
+        <ImageView
+            android:id="@+id/notification_volume_down"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:contentDescription="@string/quick_volume_down"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_action_volume_down" />
 
-        <LinearLayout
-            android:layout_width="0dp"
+        <TextView
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:layout_marginTop="4dp"
             android:gravity="center"
-            android:orientation="vertical">
+            android:maxLines="2"
+            android:text="@string/quick_volume_down"
+            android:textColor="@color/accent_dark"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
-            <ImageButton
-                android:id="@+id/notification_volume_down"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="@android:color/transparent"
-                android:contentDescription="@string/quick_volume_down"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_action_volume_down" />
+    <LinearLayout
+        android:id="@+id/notification_volume_up_action"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_margin="4dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_notification_chip"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="8dp">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:maxLines="2"
-                android:text="@string/quick_volume_down"
-                android:textColor="#FFFFFFFF"
-                android:textSize="11sp" />
-        </LinearLayout>
+        <ImageView
+            android:id="@+id/notification_volume_up"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:contentDescription="@string/quick_volume_up"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_action_volume_up" />
 
-        <LinearLayout
-            android:layout_width="0dp"
+        <TextView
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:layout_marginTop="4dp"
             android:gravity="center"
-            android:orientation="vertical">
-
-            <ImageButton
-                android:id="@+id/notification_volume_up"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="@android:color/transparent"
-                android:contentDescription="@string/quick_volume_up"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_action_volume_up" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:maxLines="2"
-                android:text="@string/quick_volume_up"
-                android:textColor="#FFFFFFFF"
-                android:textSize="11sp" />
-        </LinearLayout>
+            android:maxLines="2"
+            android:text="@string/quick_volume_up"
+            android:textColor="@color/accent_dark"
+            android:textSize="11sp"
+            android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>
