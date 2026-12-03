@@ -59,6 +59,9 @@
     <string name="reliability_detail">Listen while the screen is on; may use more battery</string>
     <string name="notification_toggle_title">Notification shortcuts</string>
     <string name="notification_toggle_detail">Enable notification permission so the persistent notification shows four quick buttons: screen off, power menu, volume up and down. Turn this on to request or manage the permission.</string>
+    <string name="autostart_title">Autostart after boot</string>
+    <string name="autostart_detail">The accessibility service is restored by the system after reboot. On Xiaomi, Huawei, OPPO, vivo and similar skins, also allow autostart for this app so the notification toolbar and shake-to-wake keep working in the background. Tap below to open the vendor autostart page (or app settings).</string>
+    <string name="autostart_button">Open autostart settings</string>
     <string name="notification_title">Key Assistant is running</string>
     <string name="notification_text">Open the notification for quick actions</string>
     <string name="notification_channel">Persistent service</string>
@@ -69,5 +72,5 @@
     <string name="done">Done</string>
     <string name="about">About</string>
     <string name="about_body">Key Assistant is a focused tool for common system shortcuts. Map volume up or down to turn off the screen or open the power menu, or use the buttons in its persistent notification for quick access.\n\nIt also offers six shake-to-wake sensitivity levels, optional battery-optimization exemption, and an enhanced mode for better background stability.\n\nThe app works entirely offline. It contains no ads, analytics, license checks, or usage-time limits. It reads only key and sensor events, never screen content, and does not collect or upload personal data.</string>
-    <string name="version">Version 1.1.5</string>
+    <string name="version">Version 1.1.6</string>
 </resources>

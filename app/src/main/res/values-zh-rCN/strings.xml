@@ -59,6 +59,9 @@
     <string name="reliability_detail">亮屏时也监听传感器，可能增加耗电</string>
     <string name="notification_toggle_title">通知栏快捷操作</string>
     <string name="notification_toggle_detail">开启通知权限后，常驻通知会显示熄屏、电源菜单、音量加、音量减四个快捷按钮。打开此开关即可请求或管理通知权限。</string>
+    <string name="autostart_title">开机自启</string>
+    <string name="autostart_detail">无障碍服务会在重启后由系统自动恢复。在小米、华为、OPPO、vivo 等系统上，还需允许本应用“自启动”，通知工具栏和摇一摇唤醒才能在后台持续生效。点击下方按钮跳转到厂商自启动管理页（或应用设置）。</string>
+    <string name="autostart_button">去设置自启动</string>
     <string name="notification_title">按键助手正在运行</string>
     <string name="notification_text">下拉通知即可使用快捷操作</string>
     <string name="notification_channel">常驻服务</string>
@@ -69,5 +72,5 @@
     <string name="done">完成</string>
     <string name="about">应用介绍</string>
     <string name="about_body">按键助手是一款专注于系统快捷操作的工具。你可以把音量加、音量减分别映射为熄屏或打开电源菜单，也可以使用常驻通知中的按钮快速完成这些操作。\n\n支持多档灵敏度摇一摇唤醒，并可开启电池优化豁免和增强模式来提升后台稳定性。\n\n应用完全离线运行，不包含广告、统计追踪、许可证验证或使用时长限制；只读取按键和传感器事件，不读取屏幕内容，不收集或上传个人数据。</string>
-    <string name="version">版本 1.1.5</string>
+    <string name="version">版本 1.1.6</string>
 </resources>

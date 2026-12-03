@@ -313,7 +313,28 @@ public class MainActivity extends Activity {
         enhanced.setOnCheckedChangeListener((buttonView, isChecked) ->
                 Prefs.setEnhancedMode(this, isChecked));
         card.addView(enhancedRow);
+        card.addView(autoStartRow());
         return card;
+    }
+
+    /** Guidance row that jumps to the vendor autostart page (or app details). */
+    private LinearLayout autoStartRow() {
+        LinearLayout row = Ui.vertical(this);
+        row.addView(Ui.text(this, getString(R.string.autostart_title), 16, R.color.text_primary, true));
+        TextView detail = Ui.text(this, getString(R.string.autostart_detail), 13,
+                R.color.text_secondary, false);
+        detail.setPadding(0, dp(4), 0, dp(10));
+        row.addView(detail);
+        Button button = new Button(this);
+        button.setText(R.string.autostart_button);
+        button.setAllCaps(false);
+        button.setBackgroundResource(R.drawable.bg_button);
+        button.setTextColor(getColor(R.color.accent));
+        button.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
+        button.setOnClickListener(v -> SystemUtils.openAutoStartSettings(this));
+        row.addView(button);
+        return row;
     }
 
     private LinearLayout switchRow(String titleText, String detailText, Switch switchView) {

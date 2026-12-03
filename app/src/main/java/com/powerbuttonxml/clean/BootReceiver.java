@@ -3,32 +3,26 @@ package com.powerbuttonxml.clean;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.provider.Settings;
-import android.text.TextUtils;
 
-/** Restarts the foreground service after reboot when the user enabled it. */
+/**
+ * Boot/update hook.
+ *
+ * An AccessibilityService cannot be started with startService/startForegroundService;
+ * it is bound exclusively by the system. Android's AccessibilityManagerService
+ * automatically rebinds every enabled accessibility service after BOOT_COMPLETED
+ * and after the package is replaced, so volume-key mapping and shake-to-wake come
+ * back on their own. The previous implementation called startForegroundService on
+ * the service, which is invalid for an accessibility service and could throw on
+ * Android 12+; that call has been removed.
+ *
+ * On several OEM skins the app process still needs the vendor "autostart"
+ * permission to stay alive for the notification toolbar and sensor listening; the
+ * in-app Reliability section links to that settings page. This receiver is kept so
+ * the app is registered for boot broadcasts once the user whitelists it.
+ */
 public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (intent == null) {
-            return;
-        }
-        String action = intent.getAction();
-        if (!Intent.ACTION_BOOT_COMPLETED.equals(action)
-                && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
-                && !"android.intent.action.QUICKBOOT_POWERON".equals(action)) {
-            return;
-        }
-        String enabled = Settings.Secure.getString(context.getContentResolver(),
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        String expected = context.getPackageName() + "/" + PowerButtonService.class.getName();
-        if (enabled != null) {
-            for (String component : enabled.split(":")) {
-                if (component.equalsIgnoreCase(expected)) {
-                    context.startForegroundService(new Intent(context, PowerButtonService.class));
-                    return;
-                }
-            }
-        }
+        // No action required: the system rebinds the enabled accessibility service.
     }
 }

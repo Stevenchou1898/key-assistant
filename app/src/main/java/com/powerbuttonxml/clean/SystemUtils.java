@@ -2,6 +2,8 @@ package com.powerbuttonxml.clean;
 
 import android.Manifest;
 import android.app.NotificationManager;
+import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -81,5 +83,44 @@ public final class SystemUtils {
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         context.startActivity(intent);
+    }
+
+    /**
+     * Open the OEM "autostart" management page when one exists. Several vendors
+     * (Xiaomi, Huawei, OPPO, vivo, ...) block BOOT_COMPLETED and background
+     * restarts until the user whitelists the app there; the accessibility service
+     * itself is rebound by the system, but the app process needs this permission
+     * to stay alive for shake-to-wake and the notification toolbar after reboot.
+     * Falls back to the app details page when no known OEM page is present.
+     */
+    public static void openAutoStartSettings(Context context) {
+        String[][] components = {
+                {"com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"},
+                {"com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"},
+                {"com.huawei.systemmanager", "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity"},
+                {"com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"},
+                {"com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity"},
+                {"com.oneplus.security", "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity"},
+                {"com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity"},
+                {"com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"},
+                {"com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity"},
+                {"com.letv.android.letvsafe", "com.letv.android.letvsafe.AutobootManageActivity"},
+                {"com.asus.mobilemanager", "com.asus.mobilemanager.entry.FunctionActivity"},
+        };
+        for (String[] component : components) {
+            Intent intent = new Intent();
+            intent.setComponent(new ComponentName(component[0], component[1]));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                context.startActivity(intent);
+                return;
+            } catch (ActivityNotFoundException | SecurityException ignored) {
+                // Try the next vendor page.
+            }
+        }
+        Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+        fallback.setData(Uri.parse("package:" + context.getPackageName()));
+        fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        context.startActivity(fallback);
     }
 }
