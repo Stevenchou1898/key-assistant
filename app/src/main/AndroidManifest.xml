@@ -68,5 +68,15 @@
         <receiver
             android:name=".NotificationActionReceiver"
             android:exported="false" />
+        <!-- Periodic health check for the accessibility service. The alarm is
+             created by this app; exported=false is enough because the
+             PendingIntent is delivered with our own identity. -->
+        <receiver
+            android:name=".ServiceWatchdog"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.powerbuttonxml.clean.WATCHDOG_CHECK" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

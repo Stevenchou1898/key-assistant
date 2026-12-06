@@ -14,7 +14,9 @@ A fully offline Android shortcut utility with no ads, analytics, licensing check
 - Visible system volume panel and key-press sound for volume shortcuts.
 - Six shake-to-wake sensitivity levels, with optional screen-on listening.
 - Four persistent-notification shortcuts: screen off, power menu, volume up, and volume down.
-- Optional battery-optimization exemption.
+- Environment check checklist for accessibility, notifications, battery optimization, and autostart, with one-tap fixes.
+- One-tap battery-optimization exemption, with a safe fallback to the exemption list or app details.
+- Service health watchdog: if the accessibility service is disabled or stopped, a notification explains the problem and links directly to re-enable it.
 - Service restoration after boot only when the user has already enabled accessibility.
 - Simplified Chinese and English UI, with an in-app Follow system / 简体中文 / English selector.
 - Native Java implementation with no third-party runtime SDKs.

@@ -7,8 +7,17 @@ import android.content.res.Configuration;
 /** Applies the saved app language before activities and services are created. */
 public class KeyAssistantApplication extends Application {
     @Override
-    protected void attachBaseContext(Context base) {
+    public void attachBaseContext(Context base) {
         super.attachBaseContext(LocaleHelper.wrap(base));
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        // Make sure the reliability channel exists even if the user has not
+        // opened the app since installing, then arm the service health check.
+        ServiceWatchdog.ensureChannel(this);
+        ServiceWatchdog.schedule(this);
     }
 
     @Override

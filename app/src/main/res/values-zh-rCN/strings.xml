@@ -53,6 +53,27 @@
     <string name="quick_volume_up">音量加</string>
     <string name="quick_volume_down">音量减</string>
     <string name="reliability">可靠性设置</string>
+    <string name="environment_check">环境检测</string>
+    <string name="environment_summary_format">%1$d/%2$d 项就绪</string>
+    <string name="check_accessibility_title">无障碍服务</string>
+    <string name="check_accessibility_ok">已开启，音量键映射生效</string>
+    <string name="check_accessibility_missing">未开启，音量键映射不会生效</string>
+    <string name="check_notification_title">通知权限</string>
+    <string name="check_notification_ok">已允许，常驻快捷按钮可用</string>
+    <string name="check_notification_missing">未允许，通知栏快捷按钮不可用</string>
+    <string name="check_battery_title">忽略电池优化</string>
+    <string name="check_battery_ok">已忽略，后台运行更稳定</string>
+    <string name="check_battery_missing">未忽略，系统可能限制后台</string>
+    <string name="check_autostart_title">后台自启动</string>
+    <string name="check_autostart_ok">已确认前往系统设置；若系统被重置请重新检查</string>
+    <string name="check_autostart_manual">部分机型需允许自启动，重启后才保持稳定</string>
+    <string name="watchdog_channel">可靠性提醒</string>
+    <string name="watchdog_channel_desc">无障碍服务被关闭或停止时提醒</string>
+    <string name="watchdog_disabled_title">无障碍服务已关闭</string>
+    <string name="watchdog_disabled_text">按键助手现在无法拦截音量键。点击前往系统设置重新开启。</string>
+    <string name="watchdog_stopped_title">按键助手服务未在运行</string>
+    <string name="watchdog_stopped_text">系统可能已停止无障碍服务。点击重新开启。</string>
+    <string name="watchdog_enable">重新开启</string>
     <string name="battery_title">忽略电池优化</string>
     <string name="battery_detail">允许应用在后台持续运行</string>
     <string name="reliability_title">增强模式</string>
@@ -72,5 +93,5 @@
     <string name="done">完成</string>
     <string name="about">应用介绍</string>
     <string name="about_body">按键助手是一款专注于系统快捷操作的工具。你可以把音量加、音量减分别映射为熄屏或打开电源菜单，也可以使用常驻通知中的按钮快速完成这些操作。\n\n支持多档灵敏度摇一摇唤醒，并可开启电池优化豁免和增强模式来提升后台稳定性。\n\n应用完全离线运行，不包含广告、统计追踪、许可证验证或使用时长限制；只读取按键和传感器事件，不读取屏幕内容，不收集或上传个人数据。</string>
-    <string name="version">版本 1.1.7</string>
+    <string name="version">版本 1.1.8</string>
 </resources>

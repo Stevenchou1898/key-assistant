@@ -57,7 +57,42 @@ public final class SystemUtils {
             intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        context.startActivity(intent);
+        try {
+            context.startActivity(intent);
+        } catch (ActivityNotFoundException | SecurityException ignored) {
+            openAppDetails(context);
+        }
+    }
+
+    /**
+     * One-tap request for the battery-optimization exemption. Some OEM builds
+     * reject ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS (or hide it), so always
+     * fall back to the exemption list instead of crashing the settings screen.
+     */
+    public static void requestBatteryOptimizationExemption(Context context) {
+        if (isBatteryOptimizationIgnored(context)) {
+            openBatteryOptimizationSettings(context, false);
+            return;
+        }
+        Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+        intent.setData(Uri.parse("package:" + context.getPackageName()));
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(intent);
+        } catch (ActivityNotFoundException | SecurityException ignored) {
+            openBatteryOptimizationSettings(context, false);
+        }
+    }
+
+    private static void openAppDetails(Context context) {
+        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+        intent.setData(Uri.parse("package:" + context.getPackageName()));
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(intent);
+        } catch (ActivityNotFoundException ignored) {
+            // Nothing else to open; the caller only uses this as a fallback.
+        }
     }
 
     /** Whether the app may post notifications (runtime permission on Android 13+). */

@@ -53,6 +53,27 @@
     <string name="quick_volume_up">Volume up</string>
     <string name="quick_volume_down">Volume down</string>
     <string name="reliability">Reliability</string>
+    <string name="environment_check">Environment check</string>
+    <string name="environment_summary_format">%1$d/%2$d ready</string>
+    <string name="check_accessibility_title">Accessibility service</string>
+    <string name="check_accessibility_ok">On — volume-key mapping is active</string>
+    <string name="check_accessibility_missing">Off — volume-key mapping will not work</string>
+    <string name="check_notification_title">Notification permission</string>
+    <string name="check_notification_ok">Allowed — quick-action buttons are available</string>
+    <string name="check_notification_missing">Not allowed — notification buttons cannot appear</string>
+    <string name="check_battery_title">Battery optimization</string>
+    <string name="check_battery_ok">Ignored — better background reliability</string>
+    <string name="check_battery_missing">Not ignored — the system may limit background work</string>
+    <string name="check_autostart_title">Background autostart</string>
+    <string name="check_autostart_ok">Confirmed; check again if your system settings were reset</string>
+    <string name="check_autostart_manual">Some vendors require allowing autostart for stable background use</string>
+    <string name="watchdog_channel">Reliability alerts</string>
+    <string name="watchdog_channel_desc">Alerts when the accessibility service is turned off or stopped</string>
+    <string name="watchdog_disabled_title">Accessibility service is off</string>
+    <string name="watchdog_disabled_text">Key Assistant cannot map volume keys now. Tap to re-enable it in system settings.</string>
+    <string name="watchdog_stopped_title">Key Assistant service is not running</string>
+    <string name="watchdog_stopped_text">The system may have stopped the accessibility service. Tap to re-enable it.</string>
+    <string name="watchdog_enable">Re-enable</string>
     <string name="battery_title">Ignore battery optimization</string>
     <string name="battery_detail">Allow the app to keep running in the background</string>
     <string name="reliability_title">Enhanced mode</string>
@@ -72,5 +93,5 @@
     <string name="done">Done</string>
     <string name="about">About</string>
     <string name="about_body">Key Assistant is a focused tool for common system shortcuts. Map volume up or down to turn off the screen or open the power menu, or use the buttons in its persistent notification for quick access.\n\nIt also offers six shake-to-wake sensitivity levels, optional battery-optimization exemption, and an enhanced mode for better background stability.\n\nThe app works entirely offline. It contains no ads, analytics, license checks, or usage-time limits. It reads only key and sensor events, never screen content, and does not collect or upload personal data.</string>
-    <string name="version">Version 1.1.7</string>
+    <string name="version">Version 1.1.8</string>
 </resources>

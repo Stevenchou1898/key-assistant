@@ -75,4 +75,22 @@ public final class Prefs {
     public static void setNotificationPrompted(Context context, boolean value) {
         get(context).edit().putBoolean("notification_prompted", value).apply();
     }
+
+    /** The user has visited the vendor autostart page; actual state is unreadable. */
+    public static boolean autoStartConfirmed(Context context) {
+        return get(context).getBoolean("autostart_confirmed", false);
+    }
+
+    public static void setAutoStartConfirmed(Context context, boolean value) {
+        get(context).edit().putBoolean("autostart_confirmed", value).apply();
+    }
+
+    /** Throttles repeated reliability alerts once the user has dismissed one. */
+    public static long watchdogLastAlert(Context context) {
+        return get(context).getLong("watchdog_last_alert", 0L);
+    }
+
+    public static void setWatchdogLastAlert(Context context, long value) {
+        get(context).edit().putLong("watchdog_last_alert", value).apply();
+    }
 }

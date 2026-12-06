@@ -8,7 +8,7 @@
 
 [下载最新 APK](https://github.com/Stevenchou1898/key-assistant/releases/latest) · [查看使用示例](docs/usage-examples.md) · [English](README_EN.md)
 
-v1.1.7 APK SHA-256：`9926edfbc158cb4a59d20aaf5570e9945c068cbf07b07694434b34b17167dde5`
+v1.1.8 APK SHA-256：`72b99c92ca127711f42ff4d5f3177909dd5dca7792cf120ecd84fcbfbd951fe3`
 
 ## 功能
 
@@ -16,7 +16,9 @@ v1.1.7 APK SHA-256：`9926edfbc158cb4a59d20aaf5570e9945c068cbf07b07694434b34b171
 - 系统音量面板与按键音反馈。
 - 六个等级的摇一摇唤醒；默认只在熄屏时监听，增强模式可在亮屏时监听。
 - 常驻通知中的四个快捷按钮：熄屏、电源菜单、音量加、音量减。
-- 可选忽略电池优化，减少后台被系统限制的情况。
+- 环境检测清单：逐项检查无障碍、通知、电池优化与自启动状态，未完成项可点击前往设置。
+- 一键申请忽略电池优化；系统不提供弹窗时自动回退到电池优化列表或应用详情页。
+- 服务存活检测：无障碍服务被系统或厂商停止时，通过通知提醒并提供重新开启入口。
 - 开机后仅在用户已开启无障碍服务时恢复服务。
 - 简体中文与英文界面，支持在应用内选择“跟随系统／简体中文／English”。
 - 无广告、无统计追踪、无许可证验证、无使用时长限制、无联网权限。
@@ -35,9 +37,9 @@ v1.1.7 APK SHA-256：`9926edfbc158cb4a59d20aaf5570e9945c068cbf07b07694434b34b171
 
 ## 快速开始
 
-1. 从 [Releases](https://github.com/Stevenchou1898/key-assistant/releases/latest) 下载并安装 `key-assistant-v1.1.7.apk`。
+1. 从 [Releases](https://github.com/Stevenchou1898/key-assistant/releases/latest) 下载并安装 `key-assistant-v1.1.8.apk`。
 2. 打开应用，按引导进入系统设置，开启“按键助手”的无障碍服务。
-3. Android 13 及以上允许通知权限；如需降低后台限制，可选择忽略电池优化。
+3. 在“环境检测”中逐项完成通知权限、电池优化与自启动设置，全部为 ✓ 时后台最稳定。
 4. 返回应用，设置音量键动作和摇一摇灵敏度。
 
 详细操作、配置示例和常见问题见 [使用示例](docs/usage-examples.md)。
@@ -101,6 +103,7 @@ app/src/main/
 │   ├── PowerButtonService.java         # 按键映射、传感器与常驻通知
 │   ├── NotificationActionReceiver.java # 通知快捷按钮
 │   ├── BootReceiver.java               # 开机恢复
+│   ├── ServiceWatchdog.java            # 服务存活检测与可靠性提醒
 │   ├── Prefs.java                      # 本机设置存储
 │   ├── SystemUtils.java                # 系统权限与设置跳转
 │   └── Ui.java                         # 原生界面辅助代码

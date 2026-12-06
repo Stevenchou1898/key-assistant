@@ -23,6 +23,11 @@ import android.content.Intent;
 public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
-        // No action required: the system rebinds the enabled accessibility service.
+        // The system rebinds the enabled accessibility service on its own. Arm
+        // the periodic health check as well, so a service that stays disabled
+        // (for example after an OEM update) produces a notification instead of
+        // failing silently.
+        ServiceWatchdog.ensureChannel(context);
+        ServiceWatchdog.schedule(context);
     }
 }

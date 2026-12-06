@@ -96,6 +96,10 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         // OEM accessibility managers and stopped volume keys from being routed.
         createNotificationChannel();
         startInForeground();
+        // Re-arm the periodic health check; the system may have rebooted since
+        // the last time the service was bound.
+        ServiceWatchdog.ensureChannel(this);
+        ServiceWatchdog.schedule(this);
 
         sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
         if (sensorManager != null) {
@@ -240,6 +244,11 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
             return service.performGlobalAction(GLOBAL_ACTION_POWER_DIALOG);
         }
         return false;
+    }
+
+    /** True only while the accessibility service is bound in this process. */
+    public static boolean isRunning() {
+        return instance != null;
     }
 
     public static void adjustVolume(Context context, boolean increase) {

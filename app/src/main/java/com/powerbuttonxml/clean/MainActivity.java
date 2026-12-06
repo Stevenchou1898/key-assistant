@@ -14,7 +14,6 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
-import android.widget.CompoundButton;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -26,9 +25,6 @@ import java.util.Arrays;
 
 /** Main settings screen, with only local controls and no ad placeholders. */
 public class MainActivity extends Activity {
-    private boolean updatingBatterySwitch;
-    private boolean updatingNotificationSwitch;
-
     @Override
     protected void attachBaseContext(Context newBase) {
         super.attachBaseContext(LocaleHelper.wrap(newBase));
@@ -81,6 +77,7 @@ public class MainActivity extends Activity {
         content.addView(Ui.sectionTitle(this, getString(R.string.quick_actions)));
         content.addView(quickActionCard());
         content.addView(Ui.sectionTitle(this, getString(R.string.reliability)));
+        content.addView(environmentCard());
         content.addView(reliabilityCard());
         content.addView(aboutCard());
 
@@ -280,32 +277,123 @@ public class MainActivity extends Activity {
         row.addView(button);
     }
 
+    /**
+     * Four checks the app cannot perform for the user. Accessibility, the
+     * notification permission and the battery exemption are read from the
+     * system; the vendor autostart page exposes no readable state, so tapping
+     * that row records that the user has visited it.
+     */
+    private LinearLayout environmentCard() {
+        LinearLayout card = Ui.card(this);
+        LinearLayout heading = Ui.horizontal(this);
+        TextView title = Ui.text(this, getString(R.string.environment_check), 16,
+                R.color.text_primary, true);
+        title.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        heading.addView(title);
+        TextView summary = Ui.text(this, "", 13, R.color.accent, true);
+        summary.setTag("env_summary");
+        heading.addView(summary);
+        card.addView(heading);
+
+        card.addView(environmentRow("env_access", R.string.check_accessibility_title,
+                () -> SystemUtils.openAccessibilitySettings(this)));
+        card.addView(environmentRow("env_notification", R.string.check_notification_title,
+                this::fixNotification));
+        card.addView(environmentRow("env_battery", R.string.check_battery_title,
+                () -> SystemUtils.requestBatteryOptimizationExemption(this)));
+        card.addView(environmentRow("env_autostart", R.string.check_autostart_title, () -> {
+            Prefs.setAutoStartConfirmed(this, true);
+            SystemUtils.openAutoStartSettings(this);
+            updateEnvironmentCard();
+        }));
+        return card;
+    }
+
+    private LinearLayout environmentRow(String tag, int titleRes, Runnable action) {
+        LinearLayout row = Ui.horizontal(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(10), 0, dp(10));
+
+        TextView state = Ui.text(this, "", 18, R.color.accent, true);
+        state.setLayoutParams(new LinearLayout.LayoutParams(
+                dp(30), ViewGroup.LayoutParams.WRAP_CONTENT));
+        state.setTag(tag + "_state");
+        row.addView(state);
+
+        LinearLayout texts = Ui.vertical(this);
+        TextView title = Ui.text(this, getString(titleRes), 15, R.color.text_primary, true);
+        TextView detail = Ui.text(this, "", 12, R.color.text_secondary, false);
+        detail.setPadding(0, dp(2), 0, 0);
+        detail.setTag(tag + "_detail");
+        texts.addView(title);
+        texts.addView(detail);
+        row.addView(texts, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView arrow = Ui.text(this, "›", 20, R.color.text_secondary, false);
+        arrow.setPadding(dp(8), 0, 0, 0);
+        row.addView(arrow);
+        row.setOnClickListener(v -> action.run());
+        return row;
+    }
+
+    private void updateEnvironmentCard() {
+        boolean accessibility = SystemUtils.isAccessibilityEnabled(this);
+        boolean notification = SystemUtils.isNotificationEnabled(this);
+        boolean battery = SystemUtils.isBatteryOptimizationIgnored(this);
+        boolean autostart = Prefs.autoStartConfirmed(this);
+
+        View root = findViewById(android.R.id.content);
+        updateEnvRow(root, "env_access", accessibility,
+                accessibility ? R.string.check_accessibility_ok
+                        : R.string.check_accessibility_missing);
+        updateEnvRow(root, "env_notification", notification,
+                notification ? R.string.check_notification_ok
+                        : R.string.check_notification_missing);
+        updateEnvRow(root, "env_battery", battery,
+                battery ? R.string.check_battery_ok : R.string.check_battery_missing);
+        updateEnvRow(root, "env_autostart", autostart,
+                autostart ? R.string.check_autostart_ok : R.string.check_autostart_manual);
+
+        int ready = (accessibility ? 1 : 0) + (notification ? 1 : 0)
+                + (battery ? 1 : 0) + (autostart ? 1 : 0);
+        View summary = root.findViewWithTag("env_summary");
+        if (summary instanceof TextView) {
+            ((TextView) summary).setText(
+                    getString(R.string.environment_summary_format, ready, 4));
+            ((TextView) summary).setTextColor(
+                    getColor(ready == 4 ? R.color.accent : R.color.warning));
+        }
+    }
+
+    private void updateEnvRow(View root, String tag, boolean ok, int detailRes) {
+        View state = root.findViewWithTag(tag + "_state");
+        if (state instanceof TextView) {
+            ((TextView) state).setText(ok ? "✓" : "!");
+            ((TextView) state).setTextColor(
+                    getColor(ok ? R.color.accent : R.color.warning));
+        }
+        View detail = root.findViewWithTag(tag + "_detail");
+        if (detail instanceof TextView) {
+            ((TextView) detail).setText(detailRes);
+        }
+    }
+
+    private void fixNotification() {
+        if (SystemUtils.isNotificationEnabled(this)) {
+            SystemUtils.openNotificationSettings(this);
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 20);
+        } else {
+            SystemUtils.openNotificationSettings(this);
+        }
+    }
+
     private LinearLayout reliabilityCard() {
         LinearLayout card = Ui.card(this);
-        Switch notification = new Switch(this);
-        LinearLayout notificationRow = switchRow(getString(R.string.notification_toggle_title),
-                getString(R.string.notification_toggle_detail), notification);
-        notification.setTag("notification_switch");
-        notification.setChecked(SystemUtils.isNotificationEnabled(this));
-        notification.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (updatingNotificationSwitch) {
-                return;
-            }
-            if (isChecked && !SystemUtils.isNotificationEnabled(this)) {
-                if (Build.VERSION.SDK_INT >= 33) {
-                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 20);
-                } else {
-                    SystemUtils.openNotificationSettings(this);
-                }
-            } else if (!isChecked) {
-                // The platform does not allow revoking the permission programmatically;
-                // take the user to the system notification settings instead.
-                SystemUtils.openNotificationSettings(this);
-            }
-        });
-        card.addView(notificationRow);
-        card.addView(switchRow(getString(R.string.battery_title),
-                getString(R.string.battery_detail), null));
         Switch enhanced = new Switch(this);
         LinearLayout enhancedRow = switchRow(getString(R.string.reliability_title),
                 getString(R.string.reliability_detail), enhanced);
@@ -313,48 +401,17 @@ public class MainActivity extends Activity {
         enhanced.setOnCheckedChangeListener((buttonView, isChecked) ->
                 Prefs.setEnhancedMode(this, isChecked));
         card.addView(enhancedRow);
-        card.addView(autoStartRow());
         return card;
-    }
-
-    /** Guidance row that jumps to the vendor autostart page (or app details). */
-    private LinearLayout autoStartRow() {
-        LinearLayout row = Ui.vertical(this);
-        row.addView(Ui.text(this, getString(R.string.autostart_title), 16, R.color.text_primary, true));
-        TextView detail = Ui.text(this, getString(R.string.autostart_detail), 13,
-                R.color.text_secondary, false);
-        detail.setPadding(0, dp(4), 0, dp(10));
-        row.addView(detail);
-        Button button = new Button(this);
-        button.setText(R.string.autostart_button);
-        button.setAllCaps(false);
-        button.setBackgroundResource(R.drawable.bg_button);
-        button.setTextColor(getColor(R.color.accent));
-        button.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
-        button.setOnClickListener(v -> SystemUtils.openAutoStartSettings(this));
-        row.addView(button);
-        return row;
     }
 
     private LinearLayout switchRow(String titleText, String detailText, Switch switchView) {
         LinearLayout row = Ui.vertical(this);
         LinearLayout heading = Ui.horizontal(this);
         TextView title = Ui.text(this, titleText, 16, R.color.text_primary, true);
-        title.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        title.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         heading.addView(title);
-        Switch target = switchView;
-        if (target == null) {
-            target = new Switch(this);
-            target.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                if (updatingBatterySwitch) {
-                    return;
-                }
-                SystemUtils.openBatteryOptimizationSettings(this, isChecked);
-            });
-            target.setTag("battery_switch");
-        }
-        heading.addView(target);
+        heading.addView(switchView);
         row.addView(heading);
         TextView detail = Ui.text(this, detailText, 13, R.color.text_secondary, false);
         detail.setPadding(0, dp(4), 0, dp(16));
@@ -406,19 +463,7 @@ public class MainActivity extends Activity {
         badge.setText(enabled ? R.string.status_ready : R.string.permission_required);
         badge.setTextColor(getColor(enabled ? R.color.accent : R.color.warning));
 
-        updatingBatterySwitch = true;
-        View battery = content.findViewWithTag("battery_switch");
-        if (battery instanceof Switch) {
-            ((Switch) battery).setChecked(SystemUtils.isBatteryOptimizationIgnored(this));
-        }
-        updatingBatterySwitch = false;
-
-        updatingNotificationSwitch = true;
-        View notification = content.findViewWithTag("notification_switch");
-        if (notification instanceof Switch) {
-            ((Switch) notification).setChecked(SystemUtils.isNotificationEnabled(this));
-        }
-        updatingNotificationSwitch = false;
+        updateEnvironmentCard();
     }
 
     private int dp(int value) {
