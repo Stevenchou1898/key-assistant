@@ -8,6 +8,9 @@ public final class Prefs {
     public static final int SCREEN_OFF = 1;
     public static final int POWER_MENU = 2;
     public static final int NO_ACTION = 3;
+    public static final int DOUBLE_NONE = 0;
+    public static final int FLASHLIGHT = 4;
+    public static final int CAMERA = 5;
     public static final int LANGUAGE_SYSTEM = 0;
     public static final int LANGUAGE_ZH = 1;
     public static final int LANGUAGE_EN = 2;
@@ -36,6 +39,15 @@ public final class Prefs {
         return get(context).getInt("volume_down", POWER_MENU);
     }
 
+    /** Defaults requested for this build: up toggles torch, down opens camera. */
+    public static int volumeUpDouble(Context context) {
+        return get(context).getInt("volume_up_double", FLASHLIGHT);
+    }
+
+    public static int volumeDownDouble(Context context) {
+        return get(context).getInt("volume_down_double", CAMERA);
+    }
+
     public static int shakeLevel(Context context) {
         return get(context).getInt("shake_level", 0);
     }
@@ -58,6 +70,14 @@ public final class Prefs {
 
     public static void setVolumeDown(Context context, int value) {
         get(context).edit().putInt("volume_down", value).apply();
+    }
+
+    public static void setVolumeUpDouble(Context context, int value) {
+        get(context).edit().putInt("volume_up_double", value).apply();
+    }
+
+    public static void setVolumeDownDouble(Context context, int value) {
+        get(context).edit().putInt("volume_down_double", value).apply();
     }
 
     public static void setShakeLevel(Context context, int value) {

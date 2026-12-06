@@ -7,15 +7,30 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.hardware.camera2.CameraAccessException;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
+import android.provider.MediaStore;
 import android.provider.Settings;
+import android.widget.Toast;
 
 import java.util.List;
 
 /** Small helpers shared by the onboarding and settings screens. */
 public final class SystemUtils {
+    // Torch state is process-wide because the accessibility service can be
+    // rebound; the system reports changes through this callback so a torch
+    // switched off by another app is not turned "off" again on the next tap.
+    private static CameraManager torchManager;
+    private static String torchCameraId;
+    private static boolean torchOn;
+    private static boolean torchCallbackRegistered;
+
     private SystemUtils() { }
 
     public static boolean isAccessibilityEnabled(Context context) {
@@ -93,6 +108,103 @@ public final class SystemUtils {
         } catch (ActivityNotFoundException ignored) {
             // Nothing else to open; the caller only uses this as a fallback.
         }
+    }
+
+    /**
+     * Toggle the rear-camera torch without opening the camera. CameraManager's
+     * torch mode does not need the CAMERA permission on stock Android; a few OEM
+     * builds still reject it, in which case the user sees a short toast instead
+     * of a crash.
+     */
+    public static void toggleFlashlight(Context context) {
+        CameraManager manager =
+                (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
+        if (manager == null) {
+            toast(context, R.string.flashlight_unavailable);
+            return;
+        }
+        if (manager != torchManager) {
+            torchManager = manager;
+            torchCameraId = null;
+            torchOn = false;
+            torchCallbackRegistered = false;
+        }
+        if (torchCameraId == null) {
+            torchCameraId = findFlashCamera(manager);
+            if (torchCameraId == null) {
+                toast(context, R.string.flashlight_unavailable);
+                return;
+            }
+        }
+        if (!torchCallbackRegistered) {
+            try {
+                manager.registerTorchCallback(new CameraManager.TorchCallback() {
+                    @Override
+                    public void onTorchModeChanged(String cameraId, boolean enabled) {
+                        if (cameraId.equals(torchCameraId)) {
+                            torchOn = enabled;
+                        }
+                    }
+
+                    @Override
+                    public void onTorchModeUnavailable(String cameraId) {
+                        if (cameraId.equals(torchCameraId)) {
+                            torchOn = false;
+                        }
+                    }
+                }, new Handler(Looper.getMainLooper()));
+                torchCallbackRegistered = true;
+            } catch (RuntimeException ignored) {
+                // The toggle below still works; state is then tracked optimistically.
+            }
+        }
+        try {
+            boolean next = !torchOn;
+            manager.setTorchMode(torchCameraId, next);
+            // Update immediately so a quick second tap toggles back even before
+            // the asynchronous TorchCallback arrives.
+            torchOn = next;
+        } catch (CameraAccessException | RuntimeException ignored) {
+            toast(context, R.string.flashlight_failed);
+        }
+    }
+
+    private static String findFlashCamera(CameraManager manager) {
+        try {
+            for (String cameraId : manager.getCameraIdList()) {
+                Boolean flash = manager.getCameraCharacteristics(cameraId)
+                        .get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                if (Boolean.TRUE.equals(flash)) {
+                    return cameraId;
+                }
+            }
+        } catch (CameraAccessException | RuntimeException ignored) {
+            // No usable camera service on this device.
+        }
+        return null;
+    }
+
+    /** Open the system camera app; camera intents are the only public API. */
+    public static void openCamera(Context context) {
+        Intent intent = new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(intent);
+            return;
+        } catch (ActivityNotFoundException | SecurityException ignored) {
+            // Fall through to the lock-screen-secure camera intent.
+        }
+        Intent fallback = new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE);
+        fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(fallback);
+        } catch (ActivityNotFoundException | SecurityException ignored) {
+            toast(context, R.string.camera_unavailable);
+        }
+    }
+
+    private static void toast(Context context, int messageRes) {
+        Toast.makeText(context, messageRes, Toast.LENGTH_SHORT).show();
     }
 
     /** Whether the app may post notifications (runtime permission on Android 13+). */

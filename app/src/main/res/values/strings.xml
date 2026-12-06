@@ -41,6 +41,15 @@
     <string name="action_screen_off">Turn off screen</string>
     <string name="action_power_menu">Open power menu</string>
     <string name="action_no_action">No action (disable mapping)</string>
+    <string name="volume_up_double">Volume up double tap</string>
+    <string name="volume_down_double">Volume down double tap</string>
+    <string name="double_press_none">Off (disable double tap)</string>
+    <string name="action_flashlight">Toggle flashlight</string>
+    <string name="action_camera">Open camera</string>
+    <string name="double_press_hint">Tap the same volume key twice within 0.35 s. If the single-press action is screen off or the power menu, that action waits about 0.35 s so the second tap can be detected. If the key keeps normal volume behavior, the first tap still adjusts volume by one step.</string>
+    <string name="flashlight_unavailable">No flashlight available</string>
+    <string name="flashlight_failed">Could not switch the flashlight</string>
+    <string name="camera_unavailable">No camera app found</string>
     <string name="shake_disabled">Off</string>
     <string name="shake_low">Low sensitivity</string>
     <string name="shake_medium_one">Medium sensitivity 1</string>
@@ -93,5 +102,5 @@
     <string name="done">Done</string>
     <string name="about">About</string>
     <string name="about_body">Key Assistant is a focused tool for common system shortcuts. Map volume up or down to turn off the screen or open the power menu, or use the buttons in its persistent notification for quick access.\n\nIt also offers six shake-to-wake sensitivity levels, optional battery-optimization exemption, and an enhanced mode for better background stability.\n\nThe app works entirely offline. It contains no ads, analytics, license checks, or usage-time limits. It reads only key and sensor events, never screen content, and does not collect or upload personal data.</string>
-    <string name="version">Version 1.1.8</string>
+    <string name="version">Version 1.1.9</string>
 </resources>

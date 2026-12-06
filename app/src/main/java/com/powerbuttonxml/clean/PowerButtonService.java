@@ -24,6 +24,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.KeyEvent;
 import android.widget.RemoteViews;
@@ -39,6 +40,8 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     public static final String CHANNEL_ID = "power_button_service";
     private static final int NOTIFICATION_ID = 1001;
     private static final long SHAKE_COOLDOWN_MS = 500L;
+    // Two presses of the same volume key within this window count as a double tap.
+    private static final long DOUBLE_PRESS_TIMEOUT_MS = 350L;
 
     // Assigned only for quick-action calls from MainActivity; never used as
     // persistent state. A stale reference is cleared in onDestroy.
@@ -59,6 +62,16 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     private long lastShakeAt;
     private int volumeUpAction = Prefs.SCREEN_OFF;
     private int volumeDownAction = Prefs.POWER_MENU;
+    private int volumeUpDoubleAction = Prefs.FLASHLIGHT;
+    private int volumeDownDoubleAction = Prefs.CAMERA;
+    // Double-tap bookkeeping. The timestamp is reset to 0 after a double action
+    // so a third press starts a fresh pair instead of firing again.
+    private long lastVolumeUpDownAt;
+    private long lastVolumeDownDownAt;
+    private Runnable pendingVolumeUpSingle;
+    private Runnable pendingVolumeDownSingle;
+    private boolean consumeVolumeUpUp;
+    private boolean consumeVolumeDownUp;
     private int shakeLevel;
     private boolean enhancedMode;
 
@@ -139,6 +152,7 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         unregisterSensor();
         releaseShakeWakeLock();
         releaseCpuWakeLock();
+        cancelPendingSingles();
         if (instance == this) {
             instance = null;
         }
@@ -173,6 +187,8 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         }
         volumeUpAction = preferences.getInt("volume_up", Prefs.SCREEN_OFF);
         volumeDownAction = preferences.getInt("volume_down", Prefs.POWER_MENU);
+        volumeUpDoubleAction = preferences.getInt("volume_up_double", Prefs.FLASHLIGHT);
+        volumeDownDoubleAction = preferences.getInt("volume_down_double", Prefs.CAMERA);
         shakeLevel = preferences.getInt("shake_level", 0);
         enhancedMode = preferences.getBoolean("enhanced_mode", false);
         // Thresholds and sampling rates mirror the original app exactly. The
@@ -212,16 +228,116 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         if (!volumeUp && !volumeDown) {
             return false;
         }
-        int action = volumeUp ? volumeUpAction : volumeDownAction;
-        if (action == Prefs.NO_ACTION) {
-            return false;
+        int action = event.getAction();
+        int singleAction = volumeUp ? volumeUpAction : volumeDownAction;
+        int doubleAction = volumeUp ? volumeUpDoubleAction : volumeDownDoubleAction;
+
+        // Key repeat means the key is held, not tapped twice. Keep the previous
+        // behavior: consume repeats when the app owns the single action, and let
+        // the system repeat the normal volume adjustment otherwise.
+        if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() > 0) {
+            return singleAction != Prefs.NO_ACTION;
         }
-        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+
+        if (action == KeyEvent.ACTION_DOWN) {
+            long now = SystemClock.uptimeMillis();
+            long lastAt = lastDownAt(volumeUp);
+            if (doubleAction != Prefs.DOUBLE_NONE
+                    && lastAt > 0L && now - lastAt <= DOUBLE_PRESS_TIMEOUT_MS) {
+                // Second tap of a pair: cancel the deferred single action and run
+                // the double action instead. Consume this press's key-up too.
+                cancelPendingSingle(volumeUp);
+                setLastDownAt(volumeUp, 0L);
+                setConsumeKeyUp(volumeUp, true);
+                performConfiguredAction(doubleAction);
+                return true;
+            }
+            setLastDownAt(volumeUp, now);
+
+            if (singleAction == Prefs.NO_ACTION) {
+                // Let the first tap reach the system immediately so the normal
+                // volume adjustment is not delayed. A double tap still changes
+                // volume by one step; only the second tap is consumed.
+                return false;
+            }
+            if (doubleAction != Prefs.DOUBLE_NONE) {
+                // Delay the single action long enough to see whether a second
+                // tap arrives, otherwise double-tapping would be impossible.
+                schedulePendingSingle(volumeUp, singleAction);
+            } else {
+                performConfiguredAction(singleAction);
+            }
+            // Consume key-up as well, otherwise Android can show the volume panel
+            // after a handled key-down and make the screen light up again.
+            setConsumeKeyUp(volumeUp, true);
+            return true;
+        }
+
+        if (action == KeyEvent.ACTION_UP && consumeKeyUp(volumeUp)) {
+            setConsumeKeyUp(volumeUp, false);
+            return true;
+        }
+        return false;
+    }
+
+    private long lastDownAt(boolean volumeUp) {
+        return volumeUp ? lastVolumeUpDownAt : lastVolumeDownDownAt;
+    }
+
+    private void setLastDownAt(boolean volumeUp, long value) {
+        if (volumeUp) {
+            lastVolumeUpDownAt = value;
+        } else {
+            lastVolumeDownDownAt = value;
+        }
+    }
+
+    private boolean consumeKeyUp(boolean volumeUp) {
+        return volumeUp ? consumeVolumeUpUp : consumeVolumeDownUp;
+    }
+
+    private void setConsumeKeyUp(boolean volumeUp, boolean value) {
+        if (volumeUp) {
+            consumeVolumeUpUp = value;
+        } else {
+            consumeVolumeDownUp = value;
+        }
+    }
+
+    private void schedulePendingSingle(final boolean volumeUp, final int action) {
+        cancelPendingSingle(volumeUp);
+        Runnable pending = () -> {
+            if (volumeUp) {
+                pendingVolumeUpSingle = null;
+            } else {
+                pendingVolumeDownSingle = null;
+            }
             performConfiguredAction(action);
+        };
+        if (volumeUp) {
+            pendingVolumeUpSingle = pending;
+        } else {
+            pendingVolumeDownSingle = pending;
         }
-        // Consume key-up as well, otherwise Android can show the volume panel
-        // after a handled key-down and make the screen light up again.
-        return true;
+        handler.postDelayed(pending, DOUBLE_PRESS_TIMEOUT_MS);
+    }
+
+    private void cancelPendingSingle(boolean volumeUp) {
+        Runnable pending = volumeUp ? pendingVolumeUpSingle : pendingVolumeDownSingle;
+        if (pending == null) {
+            return;
+        }
+        handler.removeCallbacks(pending);
+        if (volumeUp) {
+            pendingVolumeUpSingle = null;
+        } else {
+            pendingVolumeDownSingle = null;
+        }
+    }
+
+    private void cancelPendingSingles() {
+        cancelPendingSingle(true);
+        cancelPendingSingle(false);
     }
 
     private void performConfiguredAction(int action) {
@@ -229,6 +345,10 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
             performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
         } else if (action == Prefs.POWER_MENU) {
             performGlobalAction(GLOBAL_ACTION_POWER_DIALOG);
+        } else if (action == Prefs.FLASHLIGHT) {
+            SystemUtils.toggleFlashlight(this);
+        } else if (action == Prefs.CAMERA) {
+            SystemUtils.openCamera(this);
         }
     }
 

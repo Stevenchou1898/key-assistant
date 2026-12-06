@@ -25,6 +25,11 @@ import java.util.Arrays;
 
 /** Main settings screen, with only local controls and no ad placeholders. */
 public class MainActivity extends Activity {
+    /** Order must match the double-tap spinner in gestureCard(). */
+    private static final int[] DOUBLE_ACTION_VALUES = {
+            Prefs.DOUBLE_NONE, Prefs.FLASHLIGHT, Prefs.CAMERA
+    };
+
     @Override
     protected void attachBaseContext(Context newBase) {
         super.attachBaseContext(LocaleHelper.wrap(newBase));
@@ -168,6 +173,22 @@ public class MainActivity extends Activity {
         card.addView(spinnerRow(getString(R.string.volume_down), actions, Prefs.volumeDown(this) - 1,
                 position -> Prefs.setVolumeDown(this, position + 1)));
 
+        String[] doubleActions = {
+                getString(R.string.double_press_none),
+                getString(R.string.action_flashlight),
+                getString(R.string.action_camera)
+        };
+        card.addView(spinnerRow(getString(R.string.volume_up_double), doubleActions,
+                doubleActionIndex(Prefs.volumeUpDouble(this)),
+                position -> Prefs.setVolumeUpDouble(this, doubleActionValue(position))));
+        card.addView(spinnerRow(getString(R.string.volume_down_double), doubleActions,
+                doubleActionIndex(Prefs.volumeDownDouble(this)),
+                position -> Prefs.setVolumeDownDouble(this, doubleActionValue(position))));
+        TextView doubleNote = Ui.text(this, getString(R.string.double_press_hint), 12,
+                R.color.text_secondary, false);
+        doubleNote.setPadding(0, 0, 0, dp(6));
+        card.addView(doubleNote);
+
         TextView shakeNote = Ui.text(this, getString(R.string.shake_how_it_works), 12,
                 R.color.text_secondary, false);
         shakeNote.setPadding(0, dp(2), 0, dp(4));
@@ -182,6 +203,22 @@ public class MainActivity extends Activity {
                 }));
         card.addView(shakeDetail);
         return card;
+    }
+
+    private static int doubleActionIndex(int value) {
+        for (int i = 0; i < DOUBLE_ACTION_VALUES.length; i++) {
+            if (DOUBLE_ACTION_VALUES[i] == value) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    private static int doubleActionValue(int position) {
+        if (position < 0 || position >= DOUBLE_ACTION_VALUES.length) {
+            return Prefs.DOUBLE_NONE;
+        }
+        return DOUBLE_ACTION_VALUES[position];
     }
 
     /** Concrete parameters behind each shake level, shown live under the spinner. */

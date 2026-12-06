@@ -11,6 +11,7 @@ A fully offline Android shortcut utility with no ads, analytics, licensing check
 ## Features
 
 - Map volume up and volume down independently to screen-off, power menu, or normal volume behavior.
+- Double-tap volume up to toggle the flashlight and volume down to open the camera by default, triggered within 0.35 s; both can be changed or disabled.
 - Visible system volume panel and key-press sound for volume shortcuts.
 - Six shake-to-wake sensitivity levels, with optional screen-on listening.
 - Four persistent-notification shortcuts: screen off, power menu, volume up, and volume down.

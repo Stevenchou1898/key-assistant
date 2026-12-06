@@ -8,11 +8,12 @@
 
 [下载最新 APK](https://github.com/Stevenchou1898/key-assistant/releases/latest) · [查看使用示例](docs/usage-examples.md) · [English](README_EN.md)
 
-v1.1.8 APK SHA-256：`72b99c92ca127711f42ff4d5f3177909dd5dca7792cf120ecd84fcbfbd951fe3`
+v1.1.9 APK SHA-256：`0561f313f6d8453702bd6aeb431e0c47d7d0eea769fbddb08221ef64df0c4e7c`
 
 ## 功能
 
 - 音量加、音量减独立映射：熄屏、电源菜单或保留系统音量功能。
+- 音量加、音量减双击手势：默认音量加双击开关手电筒、音量减双击打开相机，0.35 秒内连按两次触发，可在设置中关闭或更换。
 - 系统音量面板与按键音反馈。
 - 六个等级的摇一摇唤醒；默认只在熄屏时监听，增强模式可在亮屏时监听。
 - 常驻通知中的四个快捷按钮：熄屏、电源菜单、音量加、音量减。
@@ -37,7 +38,7 @@ v1.1.8 APK SHA-256：`72b99c92ca127711f42ff4d5f3177909dd5dca7792cf120ecd84fcbfbd
 
 ## 快速开始
 
-1. 从 [Releases](https://github.com/Stevenchou1898/key-assistant/releases/latest) 下载并安装 `key-assistant-v1.1.8.apk`。
+1. 从 [Releases](https://github.com/Stevenchou1898/key-assistant/releases/latest) 下载并安装 `key-assistant-v1.1.9.apk`。
 2. 打开应用，按引导进入系统设置，开启“按键助手”的无障碍服务。
 3. 在“环境检测”中逐项完成通知权限、电池优化与自启动设置，全部为 ✓ 时后台最稳定。
 4. 返回应用，设置音量键动作和摇一摇灵敏度。

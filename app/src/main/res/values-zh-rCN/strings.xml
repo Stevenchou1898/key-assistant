@@ -41,6 +41,15 @@
     <string name="action_screen_off">熄屏</string>
     <string name="action_power_menu">打开电源菜单</string>
     <string name="action_no_action">不处理（禁用映射）</string>
+    <string name="volume_up_double">音量加双击</string>
+    <string name="volume_down_double">音量减双击</string>
+    <string name="double_press_none">不处理（关闭双击）</string>
+    <string name="action_flashlight">开关手电筒</string>
+    <string name="action_camera">打开相机</string>
+    <string name="double_press_hint">在 0.35 秒内连按同一音量键两次即可触发双击。若该键单击已映射熄屏或电源菜单，单击会等待约 0.35 秒以确认是否双击；若单击保留系统音量，双击时第一次按键仍会调一格音量。</string>
+    <string name="flashlight_unavailable">设备没有可用的闪光灯</string>
+    <string name="flashlight_failed">无法切换手电筒</string>
+    <string name="camera_unavailable">找不到相机应用</string>
     <string name="shake_disabled">关闭</string>
     <string name="shake_low">低灵敏度</string>
     <string name="shake_medium_one">中灵敏度 1</string>
@@ -93,5 +102,5 @@
     <string name="done">完成</string>
     <string name="about">应用介绍</string>
     <string name="about_body">按键助手是一款专注于系统快捷操作的工具。你可以把音量加、音量减分别映射为熄屏或打开电源菜单，也可以使用常驻通知中的按钮快速完成这些操作。\n\n支持多档灵敏度摇一摇唤醒，并可开启电池优化豁免和增强模式来提升后台稳定性。\n\n应用完全离线运行，不包含广告、统计追踪、许可证验证或使用时长限制；只读取按键和传感器事件，不读取屏幕内容，不收集或上传个人数据。</string>
-    <string name="version">版本 1.1.8</string>
+    <string name="version">版本 1.1.9</string>
 </resources>
