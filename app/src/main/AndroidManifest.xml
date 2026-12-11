@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Opt-in incoming-call screen wake. Requested only when the user turns on
+         "wake on incoming call"; without it the app does not listen for calls. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
 
     <!-- Vendor autostart/security pages we may launch to guide the user. Declared
          so package visibility (Android 11+) does not hide these explicit intents. -->

@@ -14,6 +14,9 @@ A fully offline Android shortcut utility with no ads, analytics, licensing check
 - Double-tap volume up to toggle the flashlight and volume down to open the camera by default, triggered within 0.35 s; both can be changed or disabled.
 - Visible system volume panel and key-press sound for volume shortcuts.
 - Six shake-to-wake sensitivity levels, with optional screen-on listening.
+- Pocket-safe shake: while the proximity sensor is covered (pocket/bag), shake movement is ignored so walking no longer wakes the screen, without lowering sensitivity.
+- Volume-up wake while the screen is off, with volume down left as the normal system volume; it can coexist with shake, and at least one wake method stays enabled.
+- Opt-in incoming-call screen wake with a short wake lock; during calls volume keys keep their native behavior.
 - Four persistent-notification shortcuts: screen off, power menu, volume up, and volume down.
 - Environment check checklist for accessibility, notifications, battery optimization, and autostart, with one-tap fixes.
 - One-tap battery-optimization exemption, with a safe fallback to the exemption list or app details.
@@ -48,7 +51,7 @@ Never commit signing keys or `local.properties`.
 
 The app has no `INTERNET` permission and does not read screen content, contacts, or personal files. Settings are stored only on the device.
 
-Accessibility is used for volume-key events and system shortcuts. Notifications provide service status and quick actions. A wake lock enables shake-to-wake. Boot and battery permissions support optional reliability behavior.
+Accessibility is used for volume-key events and system shortcuts. Notifications provide service status and quick actions. A wake lock enables shake-to-wake, volume-up wake and incoming-call wake. The Phone permission is requested only when the user enables wake on incoming call and is used only for the ringing/in-call state, never numbers or call content. Boot and battery permissions support optional reliability behavior.
 
 See the [Chinese README](README.md) for permission details, project structure, compatibility notes, and contribution guidelines.
 

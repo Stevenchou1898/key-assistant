@@ -56,6 +56,45 @@ public final class Prefs {
         return get(context).getBoolean("enhanced_mode", false);
     }
 
+    /**
+     * Shake-to-wake is gated by the proximity sensor while the screen is off so
+     * gait in a pocket does not wake the display. On by default; devices without
+     * a proximity sensor transparently fall back to ungated waking.
+     */
+    public static boolean pocketMode(Context context) {
+        return get(context).getBoolean("pocket_mode", true);
+    }
+
+    public static void setPocketMode(Context context, boolean value) {
+        get(context).edit().putBoolean("pocket_mode", value).apply();
+    }
+
+    /**
+     * Opt-in incoming-call screen wake. Requires READ_PHONE_STATE, so it stays
+     * off until the user enables the switch and grants the runtime permission.
+     */
+    public static boolean wakeOnCall(Context context) {
+        return get(context).getBoolean("wake_on_call", false);
+    }
+
+    public static void setWakeOnCall(Context context, boolean value) {
+        get(context).edit().putBoolean("wake_on_call", value).apply();
+    }
+
+    /**
+     * When enabled, volume up wakes the screen while it is off and is consumed;
+     * volume down is left completely native in that state. Volume-key mappings
+     * continue to work normally while the screen is on. This is the alternative
+     * to shake-to-wake for pocket use.
+     */
+    public static boolean volumeUpWake(Context context) {
+        return get(context).getBoolean("volume_up_wake", false);
+    }
+
+    public static void setVolumeUpWake(Context context, boolean value) {
+        get(context).edit().putBoolean("volume_up_wake", value).apply();
+    }
+
     public static boolean onboardingComplete(Context context) {
         return get(context).getBoolean("onboarding_complete", false);
     }

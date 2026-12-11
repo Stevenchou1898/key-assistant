@@ -3,7 +3,7 @@
     <string name="app_name">按键助手</string>
     <string name="brand_title">KEY ASSISTANT</string>
     <string name="service_label">按键助手服务</string>
-    <string name="accessibility_description">使用无障碍权限拦截音量键，以执行熄屏、打开电源菜单或摇一摇唤醒。不会读取屏幕内容。</string>
+    <string name="accessibility_description">Uses accessibility access to intercept volume keys for screen off, the power menu, shake-to-wake and volume-up wake; it also offers opt-in incoming-call wake. Screen content is never read.</string>
     <string name="onboarding_title">Take control of your volume keys</string>
     <string name="onboarding_subtitle">No ads · No timer · No internet permission</string>
     <string name="page_start_title">Make volume keys more useful</string>
@@ -32,7 +32,7 @@
     <string name="volume_up">Volume up action</string>
     <string name="volume_down">Volume down action</string>
     <string name="shake_to_wake">Shake to wake</string>
-    <string name="shake_how_it_works">A shake is detected when the combined acceleration rises above gravity (~9.8 m/s²). Lower threshold = more sensitive; High 2 is just 0.1 m/s², so a light bump of the table wakes the screen. 0.5 s cooldown after each trigger. While listening with the screen off, the CPU is kept awake for an instant response.</string>
+    <string name="shake_how_it_works">A shake is detected when the combined acceleration rises above gravity (~9.8 m/s²). Lower threshold = more sensitive; High 2 is just 0.1 m/s², so a light bump of the table wakes the screen. 0.5 s cooldown after each trigger. While listening with the screen off, the CPU is kept awake for an instant response. Pocket-safe shake ignores movement while the proximity sensor is covered.</string>
     <string name="shake_detail_off">Off · No sensor listening, no extra battery use.</string>
     <string name="shake_detail_format">Trigger threshold %1$s m/s² · Sampling %2$s · 0.5 s cooldown</string>
     <string name="shake_rate_normal">~5 Hz (normal rate)</string>
@@ -56,6 +56,17 @@
     <string name="shake_medium_two">Medium sensitivity 2</string>
     <string name="shake_high_one">High sensitivity 1</string>
     <string name="shake_high_two">High sensitivity 2</string>
+    <string name="wake_settings">Wake settings</string>
+    <string name="volume_up_wake_title">Wake with volume up (screen off)</string>
+    <string name="volume_up_wake_detail">Only while the screen is off: pressing volume up wakes the screen instead of raising the volume, while volume down keeps the normal system volume. Existing volume-key mappings still work while the screen is on. This is the pocket-friendly alternative to shake-to-wake. Some phones do not deliver volume keys to accessibility services while the screen is off; keep shake-to-wake on until you have verified that volume up wakes your lock screen.</string>
+    <string name="pocket_mode_title">Pocket-safe shake</string>
+    <string name="pocket_mode_detail">While shake-to-wake is enabled: shaking is ignored when the proximity sensor is covered (pocket or bag), so walking no longer lights the screen. Take the phone out and shake normally; you can keep a high sensitivity without false wakes.</string>
+    <string name="call_wake_title">Wake on incoming call</string>
+    <string name="call_wake_detail">Lights the screen when a call starts ringing. The first enable asks for the Phone permission; the app only reads call state, never numbers or content. If the screen still stays dark, allow lock-screen notifications in system settings and check the system pocket/anti-touch mode. While the phone is in a pocket with the proximity sensor covered, the system may keep the screen dark by design; take it out or press volume up. During calls the volume keys keep their native behavior and are never remapped to screen-off.</string>
+    <string name="wake_recommendation">Shake-to-wake and volume-up wake can both be on. At least one stays enabled; turning off the last one is blocked. Some phones may not forward volume keys while the screen is off, so shake-to-wake is a useful fallback.</string>
+    <string name="auto_enabled_volume_wake">Shake was off, so volume-up wake was enabled to keep at least one wake method.</string>
+    <string name="keep_one_wake_method">Keep at least one wake method enabled: turn on shake-to-wake or volume-up wake.</string>
+    <string name="call_wake_permission_denied">Phone permission was not granted, so wake on incoming call is off. You can grant it later in the system app settings.</string>
     <string name="quick_actions">Quick actions</string>
     <string name="quick_screen_off">Screen off</string>
     <string name="quick_power_menu">Power menu</string>
@@ -101,6 +112,6 @@
     <string name="battery_settings">Battery optimization settings</string>
     <string name="done">Done</string>
     <string name="about">About</string>
-    <string name="about_body">Key Assistant is a focused tool for common system shortcuts. Map volume up or down to turn off the screen or open the power menu, or use the buttons in its persistent notification for quick access.\n\nIt also offers six shake-to-wake sensitivity levels, optional battery-optimization exemption, and an enhanced mode for better background stability.\n\nThe app works entirely offline. It contains no ads, analytics, license checks, or usage-time limits. It reads only key and sensor events, never screen content, and does not collect or upload personal data.</string>
-    <string name="version">Version 1.1.9</string>
+    <string name="about_body">Key Assistant is a focused tool for common system shortcuts. Map volume up or down to turn off the screen or open the power menu, or use the buttons in its persistent notification for quick access.\n\nIt offers six shake-to-wake sensitivity levels plus pocket-safe proximity gating, volume-up wake while the screen is off, and opt-in incoming-call screen wake. Optional battery-optimization exemption and an enhanced mode improve background stability.\n\nThe app works entirely offline. It contains no ads, analytics, license checks, or usage-time limits. It reads only key, sensor and call-state events, never screen content, and does not collect or upload personal data.</string>
+    <string name="version">Version 1.2.0</string>
 </resources>

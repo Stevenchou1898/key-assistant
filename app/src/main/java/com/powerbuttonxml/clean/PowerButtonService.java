@@ -1,6 +1,8 @@
 package com.powerbuttonxml.clean;
 
 import android.accessibilityservice.AccessibilityService;
+import android.annotation.SuppressLint;
+import android.annotation.TargetApi;
 import android.view.accessibility.AccessibilityEvent;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -26,8 +28,16 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.telephony.PhoneStateListener;
+import android.telephony.SubscriptionInfo;
+import android.telephony.SubscriptionManager;
+import android.telephony.TelephonyCallback;
+import android.telephony.TelephonyManager;
 import android.view.KeyEvent;
 import android.widget.RemoteViews;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Foreground accessibility service for volume-key mapping and shake-to-wake.
@@ -42,6 +52,9 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     private static final long SHAKE_COOLDOWN_MS = 500L;
     // Two presses of the same volume key within this window count as a double tap.
     private static final long DOUBLE_PRESS_TIMEOUT_MS = 350L;
+    // Safety timeout for the incoming-call wake lock; it is normally released as
+    // soon as ACTION_SCREEN_ON arrives.
+    private static final long CALL_WAKE_TIMEOUT_MS = 10_000L;
 
     // Assigned only for quick-action calls from MainActivity; never used as
     // persistent state. A stale reference is cleared in onDestroy.
@@ -51,13 +64,23 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     private SharedPreferences preferences;
     private SensorManager sensorManager;
     private Sensor accelerometer;
+    private Sensor proximitySensor;
     private PowerManager.WakeLock shakeWakeLock;
+    // Separate lock for incoming calls. Kept apart from the shake lock so the
+    // short shake release cannot cut a call wake short.
+    private PowerManager.WakeLock callWakeLock;
     // Keeps the CPU awake while listening for a shake with the screen off, so a
     // light bump is delivered immediately instead of waiting for the next doze
     // maintenance window. Held only during screen-off shake listening.
     private PowerManager.WakeLock cpuWakeLock;
     private boolean screenOn = true;
     private boolean sensorRegistered;
+    private boolean proximityRegistered;
+    // A proximity reading has to arrive before shake waking is allowed. Until
+    // then the state is treated as "covered" so movement while putting the phone
+    // into a pocket cannot slip through before the first sample.
+    private boolean proximityKnown;
+    private boolean proximityNear;
     private float shakeThreshold = Float.MAX_VALUE;
     private long lastShakeAt;
     private int volumeUpAction = Prefs.SCREEN_OFF;
@@ -74,6 +97,13 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     private boolean consumeVolumeDownUp;
     private int shakeLevel;
     private boolean enhancedMode;
+    private boolean pocketMode;
+    private boolean wakeOnCall;
+    private boolean volumeUpWake;
+    // Keeps the screen-on half of a quick double tap from running the normal
+    // volume-up mapping (screen off/power menu) right after a wake press.
+    private long lastVolumeWakeAt;
+    private final List<CallRegistration> callRegistrations = new ArrayList<>();
 
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
         @Override
@@ -81,6 +111,7 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
             String action = intent.getAction();
             if (Intent.ACTION_SCREEN_ON.equals(action)) {
                 screenOn = true;
+                releaseCallWakeLock();
                 applySensorState();
             } else if (Intent.ACTION_SCREEN_OFF.equals(action)) {
                 screenOn = false;
@@ -122,6 +153,7 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
             if (accelerometer == null) {
                 accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
             }
+            proximitySensor = sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY);
         }
         PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
         if (powerManager != null) {
@@ -132,6 +164,11 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
                             | PowerManager.SCREEN_BRIGHT_WAKE_LOCK
                             | PowerManager.ON_AFTER_RELEASE,
                     "PowerButtonClean:ShakeWake");
+            callWakeLock = powerManager.newWakeLock(
+                    PowerManager.ACQUIRE_CAUSES_WAKEUP
+                            | PowerManager.SCREEN_BRIGHT_WAKE_LOCK,
+                    "PowerButtonClean:CallWake");
+            callWakeLock.setReferenceCounted(false);
             cpuWakeLock = powerManager.newWakeLock(
                     PowerManager.PARTIAL_WAKE_LOCK, "PowerButtonClean:ShakeCpu");
             cpuWakeLock.setReferenceCounted(false);
@@ -151,7 +188,8 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         unregisterScreenReceiver();
         unregisterSensor();
         releaseShakeWakeLock();
-        releaseCpuWakeLock();
+        releaseCallWakeLock();
+        stopCallListening();
         cancelPendingSingles();
         if (instance == this) {
             instance = null;
@@ -191,6 +229,9 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         volumeDownDoubleAction = preferences.getInt("volume_down_double", Prefs.CAMERA);
         shakeLevel = preferences.getInt("shake_level", 0);
         enhancedMode = preferences.getBoolean("enhanced_mode", false);
+        pocketMode = preferences.getBoolean("pocket_mode", true);
+        wakeOnCall = preferences.getBoolean("wake_on_call", false);
+        volumeUpWake = preferences.getBoolean("volume_up_wake", false);
         // Thresholds and sampling rates mirror the original app exactly. The
         // detector triggers when the combined acceleration rises ABOVE gravity by
         // more than the threshold; High 2 (0.1 m/s²) is sensitive enough that a
@@ -216,6 +257,7 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
                 break;
         }
         applySensorState();
+        updateCallListening();
     }
 
     @Override
@@ -229,6 +271,57 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
             return false;
         }
         int action = event.getAction();
+        int mode = audioMode();
+        // Never remap volume keys while ringing or in a call. Passing them to the
+        // system keeps "volume key silences the ringer" and in-call volume
+        // working, and an accidental pocket press cannot lock the screen while
+        // the call is trying to light it.
+        if (mode == AudioManager.MODE_RINGTONE
+                || mode == AudioManager.MODE_IN_CALL
+                || mode == AudioManager.MODE_IN_COMMUNICATION) {
+            if (mode == AudioManager.MODE_RINGTONE && volumeUpWake && volumeUp
+                    && action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
+                    && !isInteractive()) {
+                lastVolumeWakeAt = SystemClock.uptimeMillis();
+                wakeScreen();
+            }
+            return false;
+        }
+
+        // Pocket alternative to shake-to-wake: volume up wakes while the screen
+        // is off and is consumed; volume down deliberately falls through to the
+        // system so it stays a plain volume-down key.
+        if (volumeUpWake && !isInteractive()) {
+            if (volumeUp) {
+                lastVolumeWakeAt = SystemClock.uptimeMillis();
+                if (action == KeyEvent.ACTION_DOWN) {
+                    cancelPendingSingle(true);
+                    setLastDownAt(true, 0L);
+                    setConsumeKeyUp(true, true);
+                    wakeScreen();
+                    return true;
+                }
+                if (action == KeyEvent.ACTION_UP) {
+                    setConsumeKeyUp(true, false);
+                }
+                return true;
+            }
+            return false;
+        }
+
+        // The second press of a quick double tap arrives after the screen turns
+        // on. Swallow it briefly so the screen-on mapping (for example "turn off
+        // screen") cannot immediately undo the wake.
+        if (volumeUpWake && volumeUp && isInteractive()
+                && SystemClock.uptimeMillis() - lastVolumeWakeAt < 700L) {
+            if (action == KeyEvent.ACTION_DOWN) {
+                setConsumeKeyUp(true, true);
+            } else if (action == KeyEvent.ACTION_UP) {
+                setConsumeKeyUp(true, false);
+            }
+            return true;
+        }
+
         int singleAction = volumeUp ? volumeUpAction : volumeDownAction;
         int doubleAction = volumeUp ? volumeUpDoubleAction : volumeDownDoubleAction;
 
@@ -278,6 +371,16 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
             return true;
         }
         return false;
+    }
+
+    private int audioMode() {
+        AudioManager audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+        return audio == null ? AudioManager.MODE_NORMAL : audio.getMode();
+    }
+
+    private boolean isInteractive() {
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        return pm == null || pm.isInteractive();
     }
 
     private long lastDownAt(boolean volumeUp) {
@@ -405,6 +508,10 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     private void applySensorState() {
         boolean shouldListen = accelerometer != null && sensorManager != null
                 && shakeLevel > 0 && (enhancedMode || !screenOn);
+        // Proximity gating only matters while the screen is off. With the screen
+        // on the shake handler is a no-op, so skip the extra sensor.
+        boolean shouldGateByProximity = shouldListen && pocketMode
+                && proximitySensor != null && !screenOn;
         // Keep the CPU awake only while listening with the screen off; when the
         // screen is on the processor is already awake.
         if (shouldListen && !screenOn) {
@@ -412,6 +519,7 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         } else {
             releaseCpuWakeLock();
         }
+        updateProximityRegistration(shouldGateByProximity);
         if (shouldListen == sensorRegistered) {
             return;
         }
@@ -443,11 +551,36 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         }
     }
 
+    private void updateProximityRegistration(boolean shouldRegister) {
+        if (shouldRegister == proximityRegistered) {
+            return;
+        }
+        if (shouldRegister) {
+            // Unknown is treated as covered until the first sample arrives. This
+            // closes the short window while the phone is being slipped into a
+            // pocket, when movement is most likely to look like a shake.
+            proximityKnown = false;
+            proximityNear = true;
+            proximityRegistered = sensorManager.registerListener(
+                    this, proximitySensor, SensorManager.SENSOR_DELAY_NORMAL);
+        } else {
+            if (sensorManager != null) {
+                sensorManager.unregisterListener(this, proximitySensor);
+            }
+            proximityRegistered = false;
+            proximityKnown = false;
+            proximityNear = false;
+        }
+    }
+
     private void unregisterSensor() {
         if (sensorManager != null) {
             sensorManager.unregisterListener(this);
         }
         sensorRegistered = false;
+        proximityRegistered = false;
+        proximityKnown = false;
+        proximityNear = false;
         releaseCpuWakeLock();
     }
 
@@ -470,14 +603,26 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
 
     @Override
     public void onSensorChanged(SensorEvent event) {
+        if (event == null || event.values == null || event.values.length == 0) {
+            return;
+        }
+        // Proximity events are only routed here while the screen is off and
+        // pocket mode is active. A covered sensor (pocket/bag) blocks the wake
+        // below; walking then cannot light the display no matter how sensitive
+        // the shake level is.
+        if (event.sensor != null && event.sensor.getType() == Sensor.TYPE_PROXIMITY) {
+            float maxRange = event.sensor.getMaximumRange();
+            proximityKnown = true;
+            proximityNear = maxRange > 0f && event.values[0] < maxRange;
+            return;
+        }
         // Screen-state gating is handled by register/unregister in applySensorState
         // (the sensor is only registered while the screen is off, or always in
         // enhanced mode). Do NOT gate on screenOn here: the previous
         // "!screenOn && !enhancedMode" clause discarded exactly the screen-off
         // events normal mode relies on, so shake-to-wake never fired unless
         // enhanced mode was enabled.
-        if (event == null || event.values == null || event.values.length < 3
-                || shakeLevel == 0) {
+        if (shakeLevel == 0 || event.values.length < 3) {
             return;
         }
         float x = event.values[0];
@@ -489,6 +634,13 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         float deviation = magnitude - 9.80665f;
         long now = System.currentTimeMillis();
         if (deviation > shakeThreshold && now - lastShakeAt >= SHAKE_COOLDOWN_MS) {
+            // Pocket mode: a covered sensor, or no sample yet, suppresses the
+            // wake. lastShakeAt is intentionally not advanced, so the first
+            // valid shake after taking the phone out wakes immediately.
+            if (pocketMode && proximityRegistered
+                    && (!proximityKnown || proximityNear)) {
+                return;
+            }
             lastShakeAt = now;
             wakeScreen();
         }
@@ -516,6 +668,150 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         }
     }
 
+    /**
+     * Listen for incoming calls only while the opt-in setting is on and
+     * READ_PHONE_STATE is granted. Registering per active subscription covers
+     * dual-SIM phones, where listening on the default manager alone can miss a
+     * call that arrives on the second SIM.
+     */
+    @SuppressLint("MissingPermission") // hasReadPhoneState() is checked above.
+    private void updateCallListening() {
+        stopCallListening();
+        if (!wakeOnCall || !SystemUtils.hasReadPhoneState(this)) {
+            return;
+        }
+        TelephonyManager base = (TelephonyManager) getSystemService(TELEPHONY_SERVICE);
+        if (base == null) {
+            return;
+        }
+        List<Integer> subscriptionIds = new ArrayList<>();
+        try {
+            SubscriptionManager manager =
+                    (SubscriptionManager) getSystemService(TELEPHONY_SUBSCRIPTION_SERVICE);
+            if (manager != null) {
+                List<SubscriptionInfo> subscriptions = manager.getActiveSubscriptionInfoList();
+                if (subscriptions != null) {
+                    for (SubscriptionInfo info : subscriptions) {
+                        int id = info.getSubscriptionId();
+                        if (!subscriptionIds.contains(id)) {
+                            subscriptionIds.add(id);
+                        }
+                    }
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // Some OEM builds restrict subscription queries; use the default below.
+        }
+        if (subscriptionIds.isEmpty()) {
+            registerCallListener(base);
+        } else {
+            for (int id : subscriptionIds) {
+                try {
+                    registerCallListener(base.createForSubscriptionId(id));
+                } catch (RuntimeException ignored) {
+                    // Skip an inaccessible subscription and keep the others.
+                }
+            }
+        }
+    }
+
+    private void registerCallListener(TelephonyManager manager) {
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                ModernCallCallback callback = new ModernCallCallback();
+                manager.registerTelephonyCallback(getMainExecutor(), callback);
+                callRegistrations.add(new CallRegistration(manager, callback, true));
+            } else {
+                LegacyCallListener listener = new LegacyCallListener();
+                manager.listen(listener, PhoneStateListener.LISTEN_CALL_STATE);
+                callRegistrations.add(new CallRegistration(manager, listener, false));
+            }
+        } catch (RuntimeException ignored) {
+            // Missing permission or an OEM restriction: call wake simply stays off.
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void stopCallListening() {
+        for (CallRegistration registration : callRegistrations) {
+            try {
+                if (registration.modern && Build.VERSION.SDK_INT >= 31) {
+                    registration.manager.unregisterTelephonyCallback(
+                            (TelephonyCallback) registration.callback);
+                } else {
+                    registration.manager.listen(
+                            (PhoneStateListener) registration.callback,
+                            PhoneStateListener.LISTEN_NONE);
+                }
+            } catch (RuntimeException ignored) {
+                // The manager may already have dropped the callback.
+            }
+        }
+        callRegistrations.clear();
+    }
+
+    private void handleIncomingCall() {
+        if (!wakeOnCall || isInteractive() || callWakeLock == null) {
+            return;
+        }
+        if (callWakeLock.isHeld()) {
+            return;
+        }
+        try {
+            callWakeLock.acquire(CALL_WAKE_TIMEOUT_MS);
+        } catch (RuntimeException ignored) {
+            // A manufacturer battery policy can reject the lock; the system's
+            // own incoming-call handling is unaffected.
+        }
+    }
+
+    private void releaseCallWakeLock() {
+        if (callWakeLock != null && callWakeLock.isHeld()) {
+            callWakeLock.release();
+        }
+    }
+
+    private static final class CallRegistration {
+        final TelephonyManager manager;
+        final Object callback;
+        final boolean modern;
+
+        CallRegistration(TelephonyManager manager, Object callback, boolean modern) {
+            this.manager = manager;
+            this.callback = callback;
+            this.modern = modern;
+        }
+    }
+
+    @TargetApi(Build.VERSION_CODES.S)
+    private final class ModernCallCallback extends TelephonyCallback
+            implements TelephonyCallback.CallStateListener {
+        @Override
+        public void onCallStateChanged(int state) {
+            if (state == TelephonyManager.CALL_STATE_RINGING) {
+                handleIncomingCall();
+            }
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private final class LegacyCallListener extends PhoneStateListener {
+        @Override
+        public void onCallStateChanged(int state, String phoneNumber) {
+            if (state == TelephonyManager.CALL_STATE_RINGING) {
+                handleIncomingCall();
+            }
+        }
+    }
+
+    /** Called after the user grants or revokes READ_PHONE_STATE in the app. */
+    public static void refreshCallWake() {
+        PowerButtonService service = instance;
+        if (service != null) {
+            service.handler.post(service::updateCallListening);
+        }
+    }
+
     @Override
     public void onAccuracyChanged(Sensor sensor, int accuracy) {
         // Accuracy changes do not alter the acceleration threshold.
@@ -534,6 +830,9 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     }
 
     private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT < 26) {
+            return; // Channels do not exist on Android 7.x.
+        }
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (manager == null) {
             return;

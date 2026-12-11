@@ -29,6 +29,13 @@ public class MainActivity extends Activity {
     private static final int[] DOUBLE_ACTION_VALUES = {
             Prefs.DOUBLE_NONE, Prefs.FLASHLIGHT, Prefs.CAMERA
     };
+    private static final int REQUEST_READ_PHONE_STATE = 21;
+
+    private Switch wakeOnCallSwitch;
+    private Switch volumeUpWakeSwitch;
+    // Prevents the programmatic re-check of a switch from writing the preference
+    // or showing the "keep one wake method" toast again.
+    private boolean syncingWakeToggles;
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -60,6 +67,19 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions,
             int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_READ_PHONE_STATE) {
+            boolean granted = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            Prefs.setWakeOnCall(this, granted);
+            if (wakeOnCallSwitch != null) {
+                wakeOnCallSwitch.setChecked(granted);
+            }
+            PowerButtonService.refreshCallWake();
+            if (!granted) {
+                Toast.makeText(this, R.string.call_wake_permission_denied,
+                        Toast.LENGTH_LONG).show();
+            }
+        }
         updateStatus();
     }
 
@@ -79,6 +99,8 @@ public class MainActivity extends Activity {
         content.addView(languageCard());
         content.addView(Ui.sectionTitle(this, getString(R.string.gesture_settings)));
         content.addView(gestureCard());
+        content.addView(Ui.sectionTitle(this, getString(R.string.wake_settings)));
+        content.addView(wakeCard());
         content.addView(Ui.sectionTitle(this, getString(R.string.quick_actions)));
         content.addView(quickActionCard());
         content.addView(Ui.sectionTitle(this, getString(R.string.reliability)));
@@ -196,12 +218,90 @@ public class MainActivity extends Activity {
         TextView shakeDetail = Ui.text(this, shakeDetailText(Prefs.shakeLevel(this)), 12,
                 R.color.accent, false);
         shakeDetail.setPadding(0, 0, 0, dp(6));
+        final int[] previousShakeLevel = { Prefs.shakeLevel(this) };
         card.addView(spinnerRow(getString(R.string.shake_to_wake), shakeLevels,
                 Prefs.shakeLevel(this), position -> {
+                    // Spinners can deliver an initial callback for the already
+                    // selected item; ignore it so opening the app never changes
+                    // the wake toggles by itself.
+                    if (position == previousShakeLevel[0]) {
+                        return;
+                    }
+                    previousShakeLevel[0] = position;
                     Prefs.setShakeLevel(this, position);
                     shakeDetail.setText(shakeDetailText(position));
+                    // At least one screen-wake method stays available. Turning
+                    // shake off while volume-up wake is off enables volume-up
+                    // wake instead of silently leaving both disabled.
+                    if (position == 0 && !Prefs.volumeUpWake(this)
+                            && !syncingWakeToggles) {
+                        Prefs.setVolumeUpWake(this, true);
+                        syncingWakeToggles = true;
+                        if (volumeUpWakeSwitch != null) {
+                            volumeUpWakeSwitch.setChecked(true);
+                        }
+                        syncingWakeToggles = false;
+                        Toast.makeText(this, R.string.auto_enabled_volume_wake,
+                                Toast.LENGTH_LONG).show();
+                    }
                 }));
         card.addView(shakeDetail);
+        return card;
+    }
+
+    private LinearLayout wakeCard() {
+        LinearLayout card = Ui.card(this);
+
+        volumeUpWakeSwitch = new Switch(this);
+        volumeUpWakeSwitch.setChecked(Prefs.volumeUpWake(this));
+        volumeUpWakeSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (syncingWakeToggles) {
+                return;
+            }
+            if (!isChecked && Prefs.shakeLevel(this) == 0) {
+                // Refuse to leave shake and volume-up wake both disabled.
+                syncingWakeToggles = true;
+                volumeUpWakeSwitch.setChecked(true);
+                syncingWakeToggles = false;
+                Toast.makeText(this, R.string.keep_one_wake_method,
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+            Prefs.setVolumeUpWake(this, isChecked);
+        });
+        card.addView(switchRow(getString(R.string.volume_up_wake_title),
+                getString(R.string.volume_up_wake_detail), volumeUpWakeSwitch));
+
+        Switch pocketMode = new Switch(this);
+        pocketMode.setChecked(Prefs.pocketMode(this));
+        pocketMode.setOnCheckedChangeListener((buttonView, isChecked) ->
+                Prefs.setPocketMode(this, isChecked));
+        card.addView(switchRow(getString(R.string.pocket_mode_title),
+                getString(R.string.pocket_mode_detail), pocketMode));
+
+        wakeOnCallSwitch = new Switch(this);
+        wakeOnCallSwitch.setChecked(Prefs.wakeOnCall(this));
+        wakeOnCallSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (!isChecked) {
+                Prefs.setWakeOnCall(this, false);
+                PowerButtonService.refreshCallWake();
+                return;
+            }
+            if (SystemUtils.hasReadPhoneState(this)) {
+                Prefs.setWakeOnCall(this, true);
+                PowerButtonService.refreshCallWake();
+            } else {
+                requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE},
+                        REQUEST_READ_PHONE_STATE);
+            }
+        });
+        card.addView(switchRow(getString(R.string.call_wake_title),
+                getString(R.string.call_wake_detail), wakeOnCallSwitch));
+
+        TextView hint = Ui.text(this, getString(R.string.wake_recommendation), 12,
+                R.color.text_secondary, false);
+        hint.setPadding(0, 0, 0, dp(4));
+        card.addView(hint);
         return card;
     }
 
@@ -479,6 +579,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // The permission can be revoked in system settings while the app is in
+        // the background; keep the switch and stored state truthful.
+        if (Prefs.wakeOnCall(this) && !SystemUtils.hasReadPhoneState(this)) {
+            Prefs.setWakeOnCall(this, false);
+            if (wakeOnCallSwitch != null) {
+                wakeOnCallSwitch.setChecked(false);
+            }
+            PowerButtonService.refreshCallWake();
+        }
         updateStatus();
     }
 

@@ -207,6 +207,12 @@ public final class SystemUtils {
         Toast.makeText(context, messageRes, Toast.LENGTH_SHORT).show();
     }
 
+    /** Whether the runtime permission for incoming-call state is granted. */
+    public static boolean hasReadPhoneState(Context context) {
+        return context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
     /** Whether the app may post notifications (runtime permission on Android 13+). */
     public static boolean isNotificationEnabled(Context context) {
         if (Build.VERSION.SDK_INT >= 33) {

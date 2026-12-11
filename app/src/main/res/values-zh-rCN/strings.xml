@@ -3,7 +3,7 @@
     <string name="app_name">按键助手</string>
     <string name="brand_title">按键助手</string>
     <string name="service_label">按键助手服务</string>
-    <string name="accessibility_description">使用无障碍权限拦截音量键，以执行熄屏、打开电源菜单或摇一摇唤醒。不会读取屏幕内容。</string>
+    <string name="accessibility_description">使用无障碍权限拦截音量键，以执行熄屏、打开电源菜单、摇一摇或音量上键亮屏；另可开启来电亮屏。不会读取屏幕内容。</string>
     <string name="onboarding_title">重新掌控音量键</string>
     <string name="onboarding_subtitle">无广告 · 无计时 · 无联网权限</string>
     <string name="page_start_title">让音量键更顺手</string>
@@ -32,7 +32,7 @@
     <string name="volume_up">音量加动作</string>
     <string name="volume_down">音量减动作</string>
     <string name="shake_to_wake">摇一摇唤醒</string>
-    <string name="shake_how_it_works">按加速度合成值高出重力（约 9.8 m/s²）的幅度判定摇动：阈值越低越灵敏，高灵敏度 2 仅 0.1 m/s²，轻碰桌面即可唤醒。每次触发后冷却 0.5 秒。熄屏监听时保持 CPU 唤醒，确保一晃即亮。</string>
+    <string name="shake_how_it_works">按加速度合成值高出重力（约 9.8 m/s²）的幅度判定摇动：阈值越低越灵敏，高灵敏度 2 仅 0.1 m/s²，轻碰桌面即可唤醒。每次触发后冷却 0.5 秒。熄屏监听时保持 CPU 唤醒，确保一晃即亮。开启“口袋防误亮”后，距离传感器被遮挡时会忽略晃动。</string>
     <string name="shake_detail_off">已关闭 · 不监听传感器，不额外耗电。</string>
     <string name="shake_detail_format">触发阈值 %1$s m/s² · 采样 %2$s · 冷却 0.5 秒</string>
     <string name="shake_rate_normal">约 5 Hz（普通档）</string>
@@ -56,6 +56,17 @@
     <string name="shake_medium_two">中灵敏度 2</string>
     <string name="shake_high_one">高灵敏度 1</string>
     <string name="shake_high_two">高灵敏度 2</string>
+    <string name="wake_settings">亮屏设置</string>
+    <string name="volume_up_wake_title">熄屏时音量上键亮屏</string>
+    <string name="volume_up_wake_detail">仅在屏幕熄灭时生效：按音量加不再调高音量，而是亮屏；音量减完全保留系统音量减。亮屏状态下，原有的音量键单击/双击映射照常工作。这是口袋场景下替代摇一摇的方式。注意：部分手机熄屏时不会把音量键事件转给无障碍服务；建议先同时开启摇一摇，锁屏按音量加确认能亮屏后，再考虑关闭摇一摇。</string>
+    <string name="pocket_mode_title">口袋防误亮（摇一摇）</string>
+    <string name="pocket_mode_detail">摇一摇开启时生效：距离传感器被遮挡（放进口袋或包里）就忽略晃动，走路不会再频繁亮屏；取出手机后正常摇动即可。无需为了防误亮调低灵敏度。</string>
+    <string name="call_wake_title">来电自动亮屏</string>
+    <string name="call_wake_detail">来电响铃时点亮屏幕。首次开启会请求“电话”权限，只读取通话状态，不读取号码或内容。若系统仍不亮屏，请在系统设置中允许锁屏通知，并检查系统的“口袋模式/防误触”。手机放在口袋且距离传感器被遮挡时，系统可能按设计保持熄屏；请取出手机或按音量加。通话期间音量键保持系统原生功能，不会被映射成熄屏。</string>
+    <string name="wake_recommendation">摇一摇与音量上键亮屏可以同时开启；关闭最后一个亮屏方式会被拦截，至少保留一种。部分手机熄屏时可能不转发音量键，建议保留摇一摇作为兜底。</string>
+    <string name="auto_enabled_volume_wake">已关闭摇一摇，因此自动开启音量上键亮屏，确保至少保留一种亮屏方式。</string>
+    <string name="keep_one_wake_method">至少要保留一种亮屏方式：请开启摇一摇或音量上键亮屏。</string>
+    <string name="call_wake_permission_denied">未授予电话权限，来电自动亮屏已关闭；可稍后在系统应用设置中授予。</string>
     <string name="quick_actions">快捷操作</string>
     <string name="quick_screen_off">熄屏</string>
     <string name="quick_power_menu">电源菜单</string>
@@ -101,6 +112,6 @@
     <string name="battery_settings">电池优化设置</string>
     <string name="done">完成</string>
     <string name="about">应用介绍</string>
-    <string name="about_body">按键助手是一款专注于系统快捷操作的工具。你可以把音量加、音量减分别映射为熄屏或打开电源菜单，也可以使用常驻通知中的按钮快速完成这些操作。\n\n支持多档灵敏度摇一摇唤醒，并可开启电池优化豁免和增强模式来提升后台稳定性。\n\n应用完全离线运行，不包含广告、统计追踪、许可证验证或使用时长限制；只读取按键和传感器事件，不读取屏幕内容，不收集或上传个人数据。</string>
-    <string name="version">版本 1.1.9</string>
+    <string name="about_body">按键助手是一款专注于系统快捷操作的工具。你可以把音量加、音量减分别映射为熄屏或打开电源菜单，也可以使用常驻通知中的按钮快速完成这些操作。\n\n亮屏方式支持多档灵敏度摇一摇（带口袋防误亮）和熄屏时的音量上加键亮屏，两种方式可同时开启，并至少保留一种；还可选择开启来电自动亮屏。另有电池优化豁免和增强模式用于提升后台稳定性。\n\n应用完全离线运行，不包含广告、统计追踪、许可证验证或使用时长限制；只读取按键、传感器和通话状态事件，不读取屏幕内容，不收集或上传个人数据。</string>
+    <string name="version">版本 1.2.0</string>
 </resources>
