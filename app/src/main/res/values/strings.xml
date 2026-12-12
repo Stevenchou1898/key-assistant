@@ -72,6 +72,11 @@
     <string name="quick_power_menu">Power menu</string>
     <string name="quick_volume_up">Volume up</string>
     <string name="quick_volume_down">Volume down</string>
+    <string name="bluetooth_auto_play_section">Bluetooth auto-play</string>
+    <string name="bluetooth_auto_play_title">Play Tomato Music when Bluetooth connects</string>
+    <string name="bluetooth_auto_play_detail">Each time headphones, a speaker or a car stereo connects, a paused Tomato Music session is resumed; if it is not running, the app is opened and playback is retried. Requires the Nearby devices permission, and opening the player can briefly light the screen. If another music app is already playing, it is left alone. The accessibility service must stay enabled.</string>
+    <string name="bluetooth_auto_play_missing">Tomato Music is not installed, so this feature cannot be enabled.</string>
+    <string name="bluetooth_auto_play_permission_denied">The Nearby devices permission was not granted, so Bluetooth auto-play is off. You can grant it later in the system app settings.</string>
     <string name="reliability">Reliability</string>
     <string name="environment_check">Environment check</string>
     <string name="environment_summary_format">%1$d/%2$d ready</string>
@@ -113,5 +118,5 @@
     <string name="done">Done</string>
     <string name="about">About</string>
     <string name="about_body">Key Assistant is a focused tool for common system shortcuts. Map volume up or down to turn off the screen or open the power menu, or use the buttons in its persistent notification for quick access.\n\nIt offers six shake-to-wake sensitivity levels plus pocket-safe proximity gating, volume-up wake while the screen is off, and opt-in incoming-call screen wake. Optional battery-optimization exemption and an enhanced mode improve background stability.\n\nThe app works entirely offline. It contains no ads, analytics, license checks, or usage-time limits. It reads only key, sensor and call-state events, never screen content, and does not collect or upload personal data.</string>
-    <string name="version">Version 1.2.0</string>
+    <string name="version">Version 1.2.2</string>
 </resources>

@@ -18,6 +18,7 @@ A fully offline Android shortcut utility with no ads, analytics, licensing check
 - Volume-up wake while the screen is off, with volume down left as the normal system volume; it can coexist with shake, and at least one wake method stays enabled.
 - Opt-in incoming-call screen wake with a short wake lock; during calls volume keys keep their native behavior.
 - Four persistent-notification shortcuts: screen off, power menu, volume up, and volume down.
+- Optional Bluetooth auto-play: when headphones, a speaker or a car stereo connects, Tomato Music resumes or starts playback.
 - Environment check checklist for accessibility, notifications, battery optimization, and autostart, with one-tap fixes.
 - One-tap battery-optimization exemption, with a safe fallback to the exemption list or app details.
 - Service health watchdog: if the accessibility service is disabled or stopped, a notification explains the problem and links directly to re-enable it.
@@ -51,7 +52,7 @@ Never commit signing keys or `local.properties`.
 
 The app has no `INTERNET` permission and does not read screen content, contacts, or personal files. Settings are stored only on the device.
 
-Accessibility is used for volume-key events and system shortcuts. Notifications provide service status and quick actions. A wake lock enables shake-to-wake, volume-up wake and incoming-call wake. The Phone permission is requested only when the user enables wake on incoming call and is used only for the ringing/in-call state, never numbers or call content. Boot and battery permissions support optional reliability behavior.
+Accessibility is used for volume-key events and system shortcuts. Notifications provide service status and quick actions. A wake lock enables shake-to-wake, volume-up wake and incoming-call wake. The Phone permission is requested only when the user enables wake on incoming call and is used only for the ringing/in-call state, never numbers or call content. The Nearby devices (Bluetooth) permission is requested only when Bluetooth auto-play is enabled and is used only for A2DP connection state, never scanning or pairing. Boot and battery permissions support optional reliability behavior.
 
 See the [Chinese README](README.md) for permission details, project structure, compatibility notes, and contribution guidelines.
 

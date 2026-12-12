@@ -9,10 +9,18 @@
     <!-- Opt-in incoming-call screen wake. Requested only when the user turns on
          "wake on incoming call"; without it the app does not listen for calls. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- Opt-in Bluetooth auto-play. BLUETOOTH_CONNECT is requested only when the
+         user turns the feature on (Android 12+); older releases use BLUETOOTH. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
 
     <!-- Vendor autostart/security pages we may launch to guide the user. Declared
          so package visibility (Android 11+) does not hide these explicit intents. -->
     <queries>
+        <!-- Target of the optional Bluetooth auto-play feature. -->
+        <package android:name="com.xs.fm.lite" />
         <package android:name="com.miui.securitycenter" />
         <package android:name="com.huawei.systemmanager" />
         <package android:name="com.coloros.safecenter" />

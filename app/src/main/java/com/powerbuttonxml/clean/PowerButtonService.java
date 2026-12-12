@@ -8,11 +8,14 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.bluetooth.BluetoothA2dp;
+import android.bluetooth.BluetoothProfile;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.content.res.Configuration;
 import android.hardware.Sensor;
@@ -55,6 +58,21 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     // Safety timeout for the incoming-call wake lock; it is normally released as
     // soon as ACTION_SCREEN_ON arrives.
     private static final long CALL_WAKE_TIMEOUT_MS = 10_000L;
+    // Some proximity sensors never deliver an initial sample after the screen
+    // turns off. After this grace period an unknown state stops blocking shakes,
+    // otherwise those devices would never wake at all.
+    private static final long PROXIMITY_UNKNOWN_GRACE_MS = 1_500L;
+    // SensorService replays the last sample to a newly registered client. Some
+    // ColorOS builds only ever deliver that replay and no further updates, so a
+    // stale sample must not pin the pocket gate to a permanent "near" state.
+    private static final long PROXIMITY_STALE_NS = 2_000_000_000L;
+    private static final String TOMATO_PACKAGE = "com.xs.fm.lite";
+    // A2DP stacks occasionally deliver two CONNECTED callbacks for one link.
+    private static final long BT_CONNECT_DEBOUNCE_MS = 1_500L;
+    // Give a paused player time to answer a media key before opening its UI.
+    private static final long BT_RESUME_PROBE_MS = 900L;
+    // Cold starts need time to register a media session before the next PLAY.
+    private static final long BT_LAUNCH_PROBE_MS = 1_400L;
 
     // Assigned only for quick-action calls from MainActivity; never used as
     // persistent state. A stale reference is cleared in onDestroy.
@@ -76,11 +94,18 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     private boolean screenOn = true;
     private boolean sensorRegistered;
     private boolean proximityRegistered;
-    // A proximity reading has to arrive before shake waking is allowed. Until
-    // then the state is treated as "covered" so movement while putting the phone
-    // into a pocket cannot slip through before the first sample.
+    // The first proximity sample is treated as "covered" for a short grace
+    // period, so movement while putting the phone into a pocket cannot slip
+    // through. If the sensor never reports, the grace period expires and shakes
+    // are allowed instead of being blocked forever.
     private boolean proximityKnown;
     private boolean proximityNear;
+    // Some ColorOS proximity sensors report 0 for "far" and maxRange for
+    // "near", the opposite of the usual contract. Calibrate against the first
+    // fresh sample after registration instead of assuming a polarity.
+    private float proximityFarValue;
+    private boolean proximityFarSet;
+    private long proximityRegisteredAt;
     private float shakeThreshold = Float.MAX_VALUE;
     private long lastShakeAt;
     private int volumeUpAction = Prefs.SCREEN_OFF;
@@ -100,6 +125,9 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     private boolean pocketMode;
     private boolean wakeOnCall;
     private boolean volumeUpWake;
+    private boolean bluetoothAutoPlay;
+    private boolean bluetoothReceiverRegistered;
+    private long lastBluetoothConnectAt;
     // Keeps the screen-on half of a quick double tap from running the normal
     // volume-up mapping (screen off/power menu) right after a wake press.
     private long lastVolumeWakeAt;
@@ -116,6 +144,50 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
             } else if (Intent.ACTION_SCREEN_OFF.equals(action)) {
                 screenOn = false;
                 applySensorState();
+            }
+        }
+    };
+
+    private final Runnable bluetoothLaunchPlay = () -> {
+        if (bluetoothAutoPlay && !callAudioActive() && !isMusicActive()) {
+            sendMediaPlay();
+        }
+    };
+
+    private final Runnable bluetoothResumeProbe = () -> {
+        if (!bluetoothAutoPlay || !SystemUtils.hasBluetoothConnect(this)
+                || callAudioActive() || isMusicActive()) {
+            return;
+        }
+        if (!launchTomatoMusic()) {
+            // The UI could not be opened (BAL policy); retry the media key once
+            // so an already-running but silent session can still resume.
+            sendMediaPlay();
+            return;
+        }
+        // A cold start can take several seconds before the player owns a media
+        // session; try twice without interrupting playback that already began.
+        handler.postDelayed(bluetoothLaunchPlay, BT_LAUNCH_PROBE_MS);
+        handler.postDelayed(bluetoothLaunchPlay, BT_LAUNCH_PROBE_MS * 2);
+    };
+
+    private final BroadcastReceiver bluetoothReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null
+                    || !BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED.equals(
+                            intent.getAction())) {
+                return;
+            }
+            int state = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1);
+            int previous = intent.getIntExtra(
+                    BluetoothProfile.EXTRA_PREVIOUS_STATE, -1);
+            if (state == BluetoothProfile.STATE_CONNECTED) {
+                if (previous != BluetoothProfile.STATE_CONNECTED) {
+                    handleBluetoothConnected();
+                }
+            } else if (state == BluetoothProfile.STATE_DISCONNECTED) {
+                cancelBluetoothPlay();
             }
         }
     };
@@ -186,6 +258,7 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
             preferences.unregisterOnSharedPreferenceChangeListener(preferenceListener);
         }
         unregisterScreenReceiver();
+        unregisterBluetoothReceiver();
         unregisterSensor();
         releaseShakeWakeLock();
         releaseCallWakeLock();
@@ -232,6 +305,7 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         pocketMode = preferences.getBoolean("pocket_mode", true);
         wakeOnCall = preferences.getBoolean("wake_on_call", false);
         volumeUpWake = preferences.getBoolean("volume_up_wake", false);
+        bluetoothAutoPlay = preferences.getBoolean("bluetooth_auto_play", false);
         // Thresholds and sampling rates mirror the original app exactly. The
         // detector triggers when the combined acceleration rises ABOVE gravity by
         // more than the threshold; High 2 (0.1 m/s²) is sensitive enough that a
@@ -258,6 +332,7 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         }
         applySensorState();
         updateCallListening();
+        updateBluetoothReceiver();
     }
 
     @Override
@@ -505,6 +580,113 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         }
     }
 
+    /**
+     * Registers the A2DP connection receiver only while the option is enabled
+     * and the runtime permission is granted. It is a separate receiver from the
+     * screen-state one so Bluetooth failures can never affect shake-to-wake.
+     */
+    private void updateBluetoothReceiver() {
+        boolean shouldRegister = bluetoothAutoPlay
+                && SystemUtils.hasBluetoothConnect(this);
+        if (shouldRegister == bluetoothReceiverRegistered) {
+            return;
+        }
+        if (shouldRegister) {
+            IntentFilter filter = new IntentFilter(
+                    BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED);
+            if (Build.VERSION.SDK_INT >= 33) {
+                // Only the system can send this protected broadcast, so exporting
+                // the receiver does not expose it to other apps.
+                registerReceiver(bluetoothReceiver, filter, Context.RECEIVER_EXPORTED);
+            } else {
+                registerReceiver(bluetoothReceiver, filter);
+            }
+            bluetoothReceiverRegistered = true;
+        } else {
+            unregisterBluetoothReceiver();
+        }
+    }
+
+    private void unregisterBluetoothReceiver() {
+        cancelBluetoothPlay();
+        if (!bluetoothReceiverRegistered) {
+            return;
+        }
+        try {
+            unregisterReceiver(bluetoothReceiver);
+        } catch (IllegalArgumentException ignored) {
+            // The system may already have removed the receiver during teardown.
+        }
+        bluetoothReceiverRegistered = false;
+    }
+
+    private void handleBluetoothConnected() {
+        if (!bluetoothAutoPlay || !SystemUtils.hasBluetoothConnect(this)
+                || callAudioActive()) {
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        if (now - lastBluetoothConnectAt < BT_CONNECT_DEBOUNCE_MS) {
+            return;
+        }
+        lastBluetoothConnectAt = now;
+        cancelBluetoothPlay();
+        // Resume a paused session first; this needs no UI and no screen wake.
+        sendMediaPlay();
+        handler.postDelayed(bluetoothResumeProbe, BT_RESUME_PROBE_MS);
+    }
+
+    private void cancelBluetoothPlay() {
+        handler.removeCallbacks(bluetoothResumeProbe);
+        handler.removeCallbacks(bluetoothLaunchPlay);
+    }
+
+    private boolean launchTomatoMusic() {
+        PackageManager packageManager = getPackageManager();
+        Intent launch = packageManager.getLaunchIntentForPackage(TOMATO_PACKAGE);
+        if (launch == null) {
+            return false;
+        }
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            // Accessibility services are exempt from the background-activity
+            // launch restriction, so this also works while the screen is off.
+            startActivity(launch);
+            return true;
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    private void sendMediaPlay() {
+        AudioManager audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+        if (audio == null) {
+            return;
+        }
+        try {
+            audio.dispatchMediaKeyEvent(
+                    new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY));
+            audio.dispatchMediaKeyEvent(
+                    new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY));
+        } catch (RuntimeException ignored) {
+            // Some vendor builds block synthetic media keys; opening the player
+            // remains as the fallback for the next probe.
+        }
+    }
+
+    private boolean isMusicActive() {
+        AudioManager audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+        return audio != null && audio.isMusicActive();
+    }
+
+    /** Never start music while ringing or in a call, mirroring the volume-key rule. */
+    private boolean callAudioActive() {
+        int mode = audioMode();
+        return mode == AudioManager.MODE_RINGTONE
+                || mode == AudioManager.MODE_IN_CALL
+                || mode == AudioManager.MODE_IN_COMMUNICATION;
+    }
+
     private void applySensorState() {
         boolean shouldListen = accelerometer != null && sensorManager != null
                 && shakeLevel > 0 && (enhancedMode || !screenOn);
@@ -556,11 +738,11 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
             return;
         }
         if (shouldRegister) {
-            // Unknown is treated as covered until the first sample arrives. This
-            // closes the short window while the phone is being slipped into a
-            // pocket, when movement is most likely to look like a shake.
             proximityKnown = false;
             proximityNear = true;
+            proximityFarSet = false;
+            proximityFarValue = 0f;
+            proximityRegisteredAt = SystemClock.uptimeMillis();
             proximityRegistered = sensorManager.registerListener(
                     this, proximitySensor, SensorManager.SENSOR_DELAY_NORMAL);
         } else {
@@ -570,6 +752,9 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
             proximityRegistered = false;
             proximityKnown = false;
             proximityNear = false;
+            proximityFarSet = false;
+            proximityFarValue = 0f;
+            proximityRegisteredAt = 0L;
         }
     }
 
@@ -581,6 +766,9 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         proximityRegistered = false;
         proximityKnown = false;
         proximityNear = false;
+        proximityFarSet = false;
+        proximityFarValue = 0f;
+        proximityRegisteredAt = 0L;
         releaseCpuWakeLock();
     }
 
@@ -612,8 +800,34 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         // the shake level is.
         if (event.sensor != null && event.sensor.getType() == Sensor.TYPE_PROXIMITY) {
             float maxRange = event.sensor.getMaximumRange();
-            proximityKnown = true;
-            proximityNear = maxRange > 0f && event.values[0] < maxRange;
+            long ageNanos = SystemClock.elapsedRealtimeNanos() - event.timestamp;
+            boolean fresh = event.timestamp > 0L && ageNanos >= 0L
+                    && ageNanos < PROXIMITY_STALE_NS;
+            float value = event.values[0];
+            if (fresh && maxRange > 0f) {
+                if (!proximityFarSet) {
+                    // Treat the first reading as the uncovered reference. This
+                    // works for both the standard (near = 0) and the ColorOS
+                    // inverted (far = 0) layouts. Keep the state unknown so the
+                    // short insertion grace still applies.
+                    proximityFarValue = value;
+                    proximityFarSet = true;
+                    proximityKnown = false;
+                    proximityNear = false;
+                } else if (Math.abs(value - proximityFarValue) <= 0.1f) {
+                    proximityKnown = true;
+                    proximityNear = false;
+                } else {
+                    proximityKnown = true;
+                    proximityNear = true;
+                }
+            } else {
+                // A replayed old sample, or a sensor without a usable range,
+                // cannot describe the current pocket state. Leave it unknown so
+                // the grace timeout can fail open instead of blocking forever.
+                proximityKnown = false;
+                proximityNear = false;
+            }
             return;
         }
         // Screen-state gating is handled by register/unregister in applySensorState
@@ -634,11 +848,20 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         float deviation = magnitude - 9.80665f;
         long now = System.currentTimeMillis();
         if (deviation > shakeThreshold && now - lastShakeAt >= SHAKE_COOLDOWN_MS) {
-            // Pocket mode: a covered sensor, or no sample yet, suppresses the
-            // wake. lastShakeAt is intentionally not advanced, so the first
-            // valid shake after taking the phone out wakes immediately.
-            if (pocketMode && proximityRegistered
-                    && (!proximityKnown || proximityNear)) {
+            // Suppress only when the proximity sensor actually reports a cover.
+            // Unknown samples block just during the short insertion grace
+            // period; after that the sensor is treated as unavailable so a
+            // phone whose sensor never reports can still wake by shaking.
+            boolean blocked = false;
+            if (pocketMode && proximityRegistered) {
+                if (proximityKnown) {
+                    blocked = proximityNear;
+                } else {
+                    blocked = SystemClock.uptimeMillis() - proximityRegisteredAt
+                            < PROXIMITY_UNKNOWN_GRACE_MS;
+                }
+            }
+            if (blocked) {
                 return;
             }
             lastShakeAt = now;
@@ -719,7 +942,7 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         try {
             if (Build.VERSION.SDK_INT >= 31) {
                 ModernCallCallback callback = new ModernCallCallback();
-                manager.registerTelephonyCallback(getMainExecutor(), callback);
+                Api31.register(manager, getMainExecutor(), callback);
                 callRegistrations.add(new CallRegistration(manager, callback, true));
             } else {
                 LegacyCallListener listener = new LegacyCallListener();
@@ -736,8 +959,7 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         for (CallRegistration registration : callRegistrations) {
             try {
                 if (registration.modern && Build.VERSION.SDK_INT >= 31) {
-                    registration.manager.unregisterTelephonyCallback(
-                            (TelephonyCallback) registration.callback);
+                    Api31.unregister(registration.manager, registration.callback);
                 } else {
                     registration.manager.listen(
                             (PhoneStateListener) registration.callback,
@@ -783,6 +1005,21 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         }
     }
 
+    // API 31 types are isolated here so loading PowerButtonService on older
+    // releases never resolves TelephonyCallback. stopCallListening() runs on
+    // every service start, including Android 7-11 where the class is absent.
+    @TargetApi(Build.VERSION_CODES.S)
+    private static final class Api31 {
+        static void register(TelephonyManager manager,
+                java.util.concurrent.Executor executor, Object callback) {
+            manager.registerTelephonyCallback(executor, (TelephonyCallback) callback);
+        }
+
+        static void unregister(TelephonyManager manager, Object callback) {
+            manager.unregisterTelephonyCallback((TelephonyCallback) callback);
+        }
+    }
+
     @TargetApi(Build.VERSION_CODES.S)
     private final class ModernCallCallback extends TelephonyCallback
             implements TelephonyCallback.CallStateListener {
@@ -809,6 +1046,20 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         PowerButtonService service = instance;
         if (service != null) {
             service.handler.post(service::updateCallListening);
+        }
+    }
+
+    /** Called after BLUETOOTH_CONNECT is granted or revoked in the app. */
+    public static void refreshBluetoothAutoPlay() {
+        PowerButtonService service = instance;
+        if (service != null) {
+            service.handler.post(() -> {
+                if (service.preferences != null) {
+                    service.bluetoothAutoPlay = service.preferences
+                            .getBoolean("bluetooth_auto_play", false);
+                }
+                service.updateBluetoothReceiver();
+            });
         }
     }
 

@@ -82,6 +82,19 @@ public final class Prefs {
     }
 
     /**
+     * Opt-in Bluetooth auto-play. The accessibility service listens for A2DP
+     * connections and resumes or opens Tomato Music; it stays off unless the
+     * user enables the switch and grants BLUETOOTH_CONNECT.
+     */
+    public static boolean bluetoothAutoPlay(Context context) {
+        return get(context).getBoolean("bluetooth_auto_play", false);
+    }
+
+    public static void setBluetoothAutoPlay(Context context, boolean value) {
+        get(context).edit().putBoolean("bluetooth_auto_play", value).apply();
+    }
+
+    /**
      * When enabled, volume up wakes the screen while it is off and is consumed;
      * volume down is left completely native in that state. Volume-key mappings
      * continue to work normally while the screen is on. This is the alternative

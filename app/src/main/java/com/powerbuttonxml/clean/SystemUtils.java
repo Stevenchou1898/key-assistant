@@ -213,6 +213,28 @@ public final class SystemUtils {
                 == PackageManager.PERMISSION_GRANTED;
     }
 
+    /**
+     * Bluetooth access for connection callbacks. Android 12 split the old
+     * install-time BLUETOOTH permission into BLUETOOTH_CONNECT, which is a
+     * runtime permission requested only when Bluetooth auto-play is enabled.
+     */
+    public static boolean hasBluetoothConnect(Context context) {
+        if (Build.VERSION.SDK_INT < 31) {
+            return true;
+        }
+        return context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    public static boolean isPackageInstalled(Context context, String packageName) {
+        try {
+            context.getPackageManager().getPackageInfo(packageName, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException | RuntimeException ignored) {
+            return false;
+        }
+    }
+
     /** Whether the app may post notifications (runtime permission on Android 13+). */
     public static boolean isNotificationEnabled(Context context) {
         if (Build.VERSION.SDK_INT >= 33) {

@@ -30,9 +30,12 @@ public class MainActivity extends Activity {
             Prefs.DOUBLE_NONE, Prefs.FLASHLIGHT, Prefs.CAMERA
     };
     private static final int REQUEST_READ_PHONE_STATE = 21;
+    private static final int REQUEST_BLUETOOTH_CONNECT = 22;
+    private static final String BLUETOOTH_PLAYER_PACKAGE = "com.xs.fm.lite";
 
     private Switch wakeOnCallSwitch;
     private Switch volumeUpWakeSwitch;
+    private Switch bluetoothAutoPlaySwitch;
     // Prevents the programmatic re-check of a switch from writing the preference
     // or showing the "keep one wake method" toast again.
     private boolean syncingWakeToggles;
@@ -79,6 +82,18 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, R.string.call_wake_permission_denied,
                         Toast.LENGTH_LONG).show();
             }
+        } else if (requestCode == REQUEST_BLUETOOTH_CONNECT) {
+            boolean granted = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            Prefs.setBluetoothAutoPlay(this, granted);
+            if (bluetoothAutoPlaySwitch != null) {
+                bluetoothAutoPlaySwitch.setChecked(granted);
+            }
+            PowerButtonService.refreshBluetoothAutoPlay();
+            if (!granted) {
+                Toast.makeText(this, R.string.bluetooth_auto_play_permission_denied,
+                        Toast.LENGTH_LONG).show();
+            }
         }
         updateStatus();
     }
@@ -103,6 +118,8 @@ public class MainActivity extends Activity {
         content.addView(wakeCard());
         content.addView(Ui.sectionTitle(this, getString(R.string.quick_actions)));
         content.addView(quickActionCard());
+        content.addView(Ui.sectionTitle(this, getString(R.string.bluetooth_auto_play_section)));
+        content.addView(bluetoothAutoPlayCard());
         content.addView(Ui.sectionTitle(this, getString(R.string.reliability)));
         content.addView(environmentCard());
         content.addView(reliabilityCard());
@@ -414,6 +431,35 @@ public class MainActivity extends Activity {
         row.addView(button);
     }
 
+    private LinearLayout bluetoothAutoPlayCard() {
+        LinearLayout card = Ui.card(this);
+        bluetoothAutoPlaySwitch = new Switch(this);
+        bluetoothAutoPlaySwitch.setChecked(Prefs.bluetoothAutoPlay(this));
+        bluetoothAutoPlaySwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (!isChecked) {
+                Prefs.setBluetoothAutoPlay(this, false);
+                PowerButtonService.refreshBluetoothAutoPlay();
+                return;
+            }
+            if (!SystemUtils.isPackageInstalled(this, BLUETOOTH_PLAYER_PACKAGE)) {
+                bluetoothAutoPlaySwitch.setChecked(false);
+                Toast.makeText(this, R.string.bluetooth_auto_play_missing,
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (!SystemUtils.hasBluetoothConnect(this)) {
+                requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT},
+                        REQUEST_BLUETOOTH_CONNECT);
+                return;
+            }
+            Prefs.setBluetoothAutoPlay(this, true);
+            PowerButtonService.refreshBluetoothAutoPlay();
+        });
+        card.addView(switchRow(getString(R.string.bluetooth_auto_play_title),
+                getString(R.string.bluetooth_auto_play_detail), bluetoothAutoPlaySwitch));
+        return card;
+    }
+
     /**
      * Four checks the app cannot perform for the user. Accessibility, the
      * notification permission and the battery exemption are read from the
@@ -587,6 +633,15 @@ public class MainActivity extends Activity {
                 wakeOnCallSwitch.setChecked(false);
             }
             PowerButtonService.refreshCallWake();
+        }
+        if (Prefs.bluetoothAutoPlay(this)
+                && (!SystemUtils.hasBluetoothConnect(this)
+                || !SystemUtils.isPackageInstalled(this, BLUETOOTH_PLAYER_PACKAGE))) {
+            Prefs.setBluetoothAutoPlay(this, false);
+            if (bluetoothAutoPlaySwitch != null) {
+                bluetoothAutoPlaySwitch.setChecked(false);
+            }
+            PowerButtonService.refreshBluetoothAutoPlay();
         }
         updateStatus();
     }
