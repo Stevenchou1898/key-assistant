@@ -56,9 +56,6 @@
         <activity
             android:name=".MainActivity"
             android:exported="false" />
-        <activity
-            android:name=".BatteryInfoActivity"
-            android:exported="false" />
         <service
             android:name=".PowerButtonService"
             android:exported="true"

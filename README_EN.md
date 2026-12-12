@@ -19,8 +19,6 @@ A fully offline Android shortcut utility with no ads, analytics, licensing check
 - Opt-in incoming-call screen wake with a short wake lock; during calls volume keys keep their native behavior.
 - Four persistent-notification shortcuts: screen off, power menu, volume up, and volume down.
 - Optional Bluetooth auto-start: when headphones, a speaker or a car stereo connects, the chosen app is opened (Tomato Music by default); if the chosen app is a music player, playback starts or resumes automatically.
-- Battery info: live level, status, voltage, current, charging power, temperature, cycle count, and battery technology.
-- Capacity check: the charge counter at 100% is recorded as the observed full capacity and compared with the design capacity to estimate battery health; the design capacity can be entered manually when the system hides it.
 - Environment check checklist for accessibility, notifications, battery optimization, and autostart, with one-tap fixes.
 - One-tap battery-optimization exemption, with a safe fallback to the exemption list or app details.
 - Service health watchdog: if the accessibility service is disabled or stopped, a notification explains the problem and links directly to re-enable it.
@@ -52,7 +50,7 @@ Never commit signing keys or `local.properties`.
 
 ## Privacy
 
-The app has no `INTERNET` permission and does not read screen content, contacts, or personal files. Settings are stored only on the device. The battery screen reads only system battery broadcasts, public BatteryManager values, and kernel capacity nodes, and shows the results locally.
+The app has no `INTERNET` permission and does not read screen content, contacts, or personal files. Settings are stored only on the device.
 
 Accessibility is used for volume-key events and system shortcuts. Notifications provide service status and quick actions. A wake lock enables shake-to-wake, volume-up wake and incoming-call wake. The Phone permission is requested only when the user enables wake on incoming call and is used only for the ringing/in-call state, never numbers or call content. The Nearby devices (Bluetooth) permission is requested only when Bluetooth auto-play is enabled and is used only for A2DP connection state, never scanning or pairing. Boot and battery permissions support optional reliability behavior.
 

@@ -23,6 +23,7 @@ public class OnboardActivity extends Activity {
     private TextView body;
     private TextView stepLabel;
     private TextView permissionStatus;
+    private TextView accessibilityHint;
     private Button actionButton;
     private LinearLayout dots;
 
@@ -73,6 +74,12 @@ public class OnboardActivity extends Activity {
         content.addView(heading);
         body = Ui.text(this, "", 17, R.color.text_secondary, false);
         content.addView(body);
+
+        accessibilityHint = Ui.text(this,
+                getString(R.string.accessibility_button_hint), 13,
+                R.color.text_secondary, false);
+        accessibilityHint.setPadding(0, dp(14), 0, 0);
+        content.addView(accessibilityHint);
 
         permissionStatus = Ui.badge(this, "", true);
         LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
@@ -134,12 +141,14 @@ public class OnboardActivity extends Activity {
                 heading.setText(R.string.page_start_title);
                 body.setText(R.string.page_start_body);
                 permissionStatus.setVisibility(View.GONE);
+                accessibilityHint.setVisibility(View.GONE);
                 actionButton.setText(R.string.next);
                 break;
             case 1:
                 heading.setText(R.string.page_access_title);
                 body.setText(R.string.page_access_body);
                 permissionStatus.setVisibility(View.VISIBLE);
+                accessibilityHint.setVisibility(View.VISIBLE);
                 actionButton.setText(R.string.open_settings);
                 updatePermissionStatus();
                 break;
@@ -147,6 +156,7 @@ public class OnboardActivity extends Activity {
                 heading.setText(R.string.page_battery_title);
                 body.setText(R.string.page_battery_body);
                 permissionStatus.setVisibility(View.GONE);
+                accessibilityHint.setVisibility(View.GONE);
                 actionButton.setText(R.string.finish);
                 break;
         }
