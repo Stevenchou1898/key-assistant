@@ -105,6 +105,24 @@ public final class Prefs {
         get(context).edit().putString("bluetooth_target_package", value).apply();
     }
 
+    /** Manual design capacity in mAh; 0 means "read it from the system". */
+    public static int batteryDesignMah(Context context) {
+        return get(context).getInt("battery_design_mah", 0);
+    }
+
+    public static void setBatteryDesignMah(Context context, int value) {
+        get(context).edit().putInt("battery_design_mah", value).apply();
+    }
+
+    /** Highest charge counter observed at 100%, in µAh; 0 until learned. */
+    public static long batteryLearnedFullUah(Context context) {
+        return get(context).getLong("battery_learned_full_uah", 0L);
+    }
+
+    public static void setBatteryLearnedFullUah(Context context, long value) {
+        get(context).edit().putLong("battery_learned_full_uah", value).apply();
+    }
+
     /**
      * When enabled, volume up wakes the screen while it is off and is consumed;
      * volume down is left completely native in that state. Volume-key mappings

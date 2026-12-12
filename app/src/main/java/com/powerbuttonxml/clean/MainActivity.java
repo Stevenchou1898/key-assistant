@@ -5,10 +5,12 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -29,6 +31,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /** Main settings screen, with only local controls and no ad placeholders. */
@@ -44,6 +47,8 @@ public class MainActivity extends Activity {
     private Switch volumeUpWakeSwitch;
     private Switch bluetoothAutoPlaySwitch;
     private TextView bluetoothTargetLabel;
+    private TextView batterySummary;
+    private TextView batteryDetail;
     // Prevents the programmatic re-check of a switch from writing the preference
     // or showing the "keep one wake method" toast again.
     private boolean syncingWakeToggles;
@@ -128,6 +133,8 @@ public class MainActivity extends Activity {
         content.addView(quickActionCard());
         content.addView(Ui.sectionTitle(this, getString(R.string.bluetooth_auto_play_section)));
         content.addView(bluetoothAutoPlayCard());
+        content.addView(Ui.sectionTitle(this, getString(R.string.battery_section)));
+        content.addView(batteryCard());
         content.addView(Ui.sectionTitle(this, getString(R.string.reliability)));
         content.addView(environmentCard());
         content.addView(reliabilityCard());
@@ -544,6 +551,80 @@ public class MainActivity extends Activity {
      * system; the vendor autostart page exposes no readable state, so tapping
      * that row records that the user has visited it.
      */
+    private LinearLayout batteryCard() {
+        LinearLayout card = Ui.card(this);
+        LinearLayout row = Ui.horizontal(this);
+        TextView title = Ui.text(this, getString(R.string.battery_info_title), 16,
+                R.color.text_primary, true);
+        title.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(title);
+        batterySummary = Ui.text(this, "", 20, R.color.accent, true);
+        row.addView(batterySummary);
+        TextView arrow = Ui.text(this, "›", 20, R.color.text_secondary, false);
+        arrow.setPadding(dp(8), 0, 0, 0);
+        row.addView(arrow);
+        row.setOnClickListener(v ->
+                startActivity(new Intent(this, BatteryInfoActivity.class)));
+        card.addView(row);
+
+        batteryDetail = Ui.text(this, "", 13, R.color.text_secondary, false);
+        batteryDetail.setPadding(0, dp(6), 0, 0);
+        card.addView(batteryDetail);
+        return card;
+    }
+
+    private void updateBatteryCard() {
+        if (batterySummary == null || batteryDetail == null) {
+            return;
+        }
+        Intent battery = registerReceiver(null,
+                new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        BatteryManager manager = (BatteryManager) getSystemService(BATTERY_SERVICE);
+        int percent = -1;
+        int status = -1;
+        int plugged = 0;
+        int tempTenths = Integer.MIN_VALUE;
+        if (battery != null) {
+            int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+            if (level >= 0 && scale > 0) {
+                percent = Math.round(level * 100f / scale);
+            }
+            status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+            plugged = battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
+            tempTenths = battery.getIntExtra(
+                    BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
+        }
+        int currentUa = Integer.MIN_VALUE;
+        if (manager != null) {
+            int property = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+            if (property > 0) {
+                percent = property;
+            }
+            currentUa = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
+        }
+        batterySummary.setText(percent < 0 ? "—"
+                : getString(R.string.battery_level_format, percent));
+
+        StringBuilder detail = new StringBuilder(BatteryUtils.statusLabel(this, status));
+        if (tempTenths != Integer.MIN_VALUE) {
+            detail.append(" · ").append(String.format(Locale.getDefault(),
+                    getString(R.string.battery_temp_format), tempTenths / 10f));
+        }
+        if (currentUa != Integer.MIN_VALUE && currentUa != 0) {
+            String sign = BatteryUtils.isCharging(status, plugged) ? "+" : "-";
+            detail.append(" · ").append(sign).append(getString(
+                    R.string.battery_ma_format, Math.abs(currentUa) / 1000));
+        }
+        if (plugged != 0) {
+            detail.append(" · ").append(BatteryUtils.plugLabel(this, plugged));
+        }
+        batteryDetail.setText(detail);
+
+        BatteryUtils.recordFullChargeSample(this, battery, manager);
+    }
+
     private LinearLayout environmentCard() {
         LinearLayout card = Ui.card(this);
         LinearLayout heading = Ui.horizontal(this);
@@ -723,6 +804,7 @@ public class MainActivity extends Activity {
             PowerButtonService.refreshBluetoothAutoPlay();
         }
         updateBluetoothTargetLabel();
+        updateBatteryCard();
         updateStatus();
     }
 

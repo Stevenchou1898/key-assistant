@@ -4,11 +4,11 @@
 [![Android](https://img.shields.io/badge/Android-7.0%2B-brightgreen.svg)](https://www.android.com/)
 [![Release](https://img.shields.io/github/v/release/Stevenchou1898/key-assistant.svg)](https://github.com/Stevenchou1898/key-assistant/releases)
 
-一个完全离线、无广告、无试用限制的 Android 音量键快捷工具。它可以将音量加、音量减映射为熄屏或打开电源菜单，支持摇一摇唤醒与熄屏音量上键亮屏，支持来电自动亮屏，并可在常驻通知中提供四个快捷操作。另可选开启“连接蓝牙自动启动所选应用”（默认番茄音乐）。
+一个完全离线、无广告、无试用限制的 Android 音量键快捷工具。它可以将音量加、音量减映射为熄屏或打开电源菜单，支持摇一摇唤醒与熄屏音量上键亮屏，支持来电自动亮屏，并可在常驻通知中提供四个快捷操作。另可选开启“连接蓝牙自动启动所选应用”（默认番茄音乐），并提供实时电池信息与容量检测。
 
 [下载最新 APK](https://github.com/Stevenchou1898/key-assistant/releases/latest) · [查看使用示例](docs/usage-examples.md) · [English](README_EN.md)
 
-v1.2.3 APK SHA-256：`5ddaf74ce91707f8785afd9af34f82d794cc1abe9393ee74d719cd238b58d4f9`
+v1.3.0 APK SHA-256：`a631d4afd542ec8ae7f83f0e0f1c7fc1eae039b3cb4c46772ba1a465dda99fb4`
 
 ## 功能
 
@@ -21,6 +21,8 @@ v1.2.3 APK SHA-256：`5ddaf74ce91707f8785afd9af34f82d794cc1abe9393ee74d719cd238b
 - 来电自动亮屏：响铃时短时点亮屏幕；需用户授权电话权限，通话期间音量键保持系统原生功能。
 - 常驻通知中的四个快捷按钮：熄屏、电源菜单、音量加、音量减。
 - 可选蓝牙自动启动：蓝牙音频设备连接时打开所选应用，默认番茄音乐；若所选应用是音乐播放器，会自动开始或继续播放。
+- 电池信息：实时查看电量、状态、电压、电流、充电功率、温度、循环次数与电池技术。
+- 容量检测：电量充满时自动记录实际满电容量，并与设计容量对比估算电池健康度；系统读不到设计容量时可手动填写。
 - 环境检测清单：逐项检查无障碍、通知、电池优化与自启动状态，未完成项可点击前往设置。
 - 一键申请忽略电池优化；系统不提供弹窗时自动回退到电池优化列表或应用详情页。
 - 服务存活检测：无障碍服务被系统或厂商停止时，通过通知提醒并提供重新开启入口。
@@ -30,7 +32,7 @@ v1.2.3 APK SHA-256：`5ddaf74ce91707f8785afd9af34f82d794cc1abe9393ee74d719cd238b
 
 ## 隐私与权限
 
-应用不包含 `INTERNET` 权限，也不会读取屏幕内容、联系人或个人文件。所有设置仅保存在本机。
+应用不包含 `INTERNET` 权限，也不会读取屏幕内容、联系人或个人文件。所有设置仅保存在本机。电池信息页只读取系统电池广播、公开的 BatteryManager 数值与内核容量节点，结果仅在本机显示。
 
 | 权限 | 用途 |
 | --- | --- |
@@ -44,7 +46,7 @@ v1.2.3 APK SHA-256：`5ddaf74ce91707f8785afd9af34f82d794cc1abe9393ee74d719cd238b
 
 ## 快速开始
 
-1. 从 [Releases](https://github.com/Stevenchou1898/key-assistant/releases/latest) 下载并安装 `key-assistant-v1.2.3.apk`。
+1. 从 [Releases](https://github.com/Stevenchou1898/key-assistant/releases/latest) 下载并安装 `key-assistant-v1.3.0.apk`。
 2. 打开应用，按引导进入系统设置，开启“按键助手”的无障碍服务。
 3. 在“环境检测”中逐项完成通知权限、电池优化与自启动设置，全部为 ✓ 时后台最稳定。
 4. 返回应用，设置音量键动作和摇一摇灵敏度。
@@ -111,6 +113,8 @@ app/src/main/
 │   ├── NotificationActionReceiver.java # 通知快捷按钮
 │   ├── BootReceiver.java               # 开机恢复
 │   ├── ServiceWatchdog.java            # 服务存活检测与可靠性提醒
+│   ├── BatteryInfoActivity.java        # 电池信息与容量检测
+│   ├── BatteryUtils.java               # 容量读取与满电记录
 │   ├── Prefs.java                      # 本机设置存储
 │   ├── SystemUtils.java                # 系统权限与设置跳转
 │   └── Ui.java                         # 原生界面辅助代码
@@ -129,6 +133,8 @@ app/src/main/
 - 熄屏音量上键亮屏依赖系统在熄屏时把音量键事件交给无障碍服务，部分厂商可能不转发，此时可继续使用摇一摇作为兜底。
 - 来电自动亮屏依赖电话权限与系统的锁屏显示策略；系统的口袋/防误触模式或勿扰模式仍可能主动压暗来电界面。
 - 蓝牙自动启动依赖 A2DP 连接广播与所选应用的启动入口，默认番茄音乐（`com.xs.fm.lite`）。播放器已被系统彻底停止时，首次连接会打开应用，可能短暂点亮屏幕；普通应用只被打开，不发送播放键。
+- 电池信息依赖系统电池广播与 BatteryManager；电流单位、符号和精度因厂商内核而异。部分机型不暴露循环次数或设计容量，对应项会显示“—”或允许手动填写。
+- 容量检测记录的是充满时的电荷计数值，与设计容量的比值仅供参考，不能替代专业电池检测。
 - 使用通知快捷按钮时，请先确认无障碍服务正在运行。
 
 ## 贡献

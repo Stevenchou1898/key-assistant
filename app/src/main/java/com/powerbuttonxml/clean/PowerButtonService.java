@@ -201,6 +201,24 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         }
     };
 
+    // Records the charge counter when the battery reaches 100% so the capacity
+    // screen can show an observed full capacity even if it was never opened at
+    // full. Battery broadcasts only fire on state changes, so this is cheap.
+    private final BroadcastReceiver batteryReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null
+                    || !Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction())) {
+                return;
+            }
+            BatteryManager manager =
+                    (BatteryManager) getSystemService(Context.BATTERY_SERVICE);
+            BatteryUtils.recordFullChargeSample(
+                    PowerButtonService.this, intent, manager);
+        }
+    };
+    private boolean batteryReceiverRegistered;
+
     // NOTE: do not override attachBaseContext here. Wrapping the base context of
     // an AccessibilityService with createConfigurationContext interferes with the
     // framework's key-event filtering binding on some devices, which broke volume
@@ -259,6 +277,7 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         screenOn = pm == null || pm.isInteractive();
         reloadSettings();
         registerScreenReceiver();
+        registerBatteryReceiver();
     }
 
     @Override
@@ -268,6 +287,7 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         }
         unregisterScreenReceiver();
         unregisterBluetoothReceiver();
+        unregisterBatteryReceiver();
         unregisterSensor();
         releaseShakeWakeLock();
         releaseCallWakeLock();
@@ -631,6 +651,31 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
             // The system may already have removed the receiver during teardown.
         }
         bluetoothReceiverRegistered = false;
+    }
+
+    private void registerBatteryReceiver() {
+        if (batteryReceiverRegistered) {
+            return;
+        }
+        IntentFilter filter = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(batteryReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(batteryReceiver, filter);
+        }
+        batteryReceiverRegistered = true;
+    }
+
+    private void unregisterBatteryReceiver() {
+        if (!batteryReceiverRegistered) {
+            return;
+        }
+        try {
+            unregisterReceiver(batteryReceiver);
+        } catch (IllegalArgumentException ignored) {
+            // The system may already have removed the receiver during teardown.
+        }
+        batteryReceiverRegistered = false;
     }
 
     private void handleBluetoothConnected() {
