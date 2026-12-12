@@ -69,6 +69,16 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     private static final long BT_CONNECT_DEBOUNCE_MS = 1_500L;
     // Give a paused player time to answer a media key before opening its UI.
     private static final long BT_RESUME_PROBE_MS = 900L;
+    // Shake wake holds a bright-screen lock for the display's own auto-off time.
+    // Releasing a short lock and trusting ON_AFTER_RELEASE turned the screen off
+    // again almost immediately on some vendor builds.
+    private static final long MIN_WAKE_HOLD_MS = 5_000L;
+    private static final long MAX_WAKE_HOLD_MS = 60_000L;
+    private static final long DEFAULT_WAKE_HOLD_MS = 30_000L;
+    // Ignore a configured screen-off action for a moment after a shake/key wake.
+    // An accidental volume-key press while picking the phone up would otherwise
+    // lock the screen right after the wake lit it.
+    private static final long SHAKE_WAKE_GUARD_MS = 1_000L;
     // Cold starts need time to register a media session before the next PLAY.
     private static final long BT_LAUNCH_PROBE_MS = 1_400L;
 
@@ -77,6 +87,7 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     private static volatile PowerButtonService instance;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable releaseShakeWake = () -> releaseShakeWakeLock();
     private SharedPreferences preferences;
     private SensorManager sensorManager;
     private Sensor accelerometer;
@@ -106,6 +117,7 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     private long proximityRegisteredAt;
     private float shakeThreshold = Float.MAX_VALUE;
     private long lastShakeAt;
+    private long lastScreenWakeAt;
     private int volumeUpAction = Prefs.SCREEN_OFF;
     private int volumeDownAction = Prefs.POWER_MENU;
     private int volumeUpDoubleAction = Prefs.FLASHLIGHT;
@@ -143,6 +155,7 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
                 applySensorState();
             } else if (Intent.ACTION_SCREEN_OFF.equals(action)) {
                 screenOn = false;
+                releaseShakeWakeLock();
                 applySensorState();
             }
         }
@@ -238,12 +251,13 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         }
         PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
         if (powerManager != null) {
-            // Matches the original mechanism: wake the display, then release the
-            // lock automatically so it cannot keep the screen on indefinitely.
+            // Hold the bright screen for the display's normal auto-off period,
+            // then release it; ON_AFTER_RELEASE alone was not enough because the
+            // lock was only held for 1.5 s and some vendor builds sleep the
+            // display as soon as that lock disappears.
             shakeWakeLock = powerManager.newWakeLock(
                     PowerManager.ACQUIRE_CAUSES_WAKEUP
-                            | PowerManager.SCREEN_BRIGHT_WAKE_LOCK
-                            | PowerManager.ON_AFTER_RELEASE,
+                            | PowerManager.SCREEN_BRIGHT_WAKE_LOCK,
                     "PowerButtonClean:ShakeWake");
             callWakeLock = powerManager.newWakeLock(
                     PowerManager.ACQUIRE_CAUSES_WAKEUP
@@ -533,6 +547,9 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
 
     private void performConfiguredAction(int action) {
         if (action == Prefs.SCREEN_OFF) {
+            if (SystemClock.uptimeMillis() - lastScreenWakeAt < SHAKE_WAKE_GUARD_MS) {
+                return;
+            }
             performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
         } else if (action == Prefs.POWER_MENU) {
             performGlobalAction(GLOBAL_ACTION_POWER_DIALOG);
@@ -896,18 +913,34 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         if (pm == null || pm.isInteractive() || shakeWakeLock == null) {
             return;
         }
-        if (shakeWakeLock.isHeld()) {
-            shakeWakeLock.release();
-        }
         try {
-            shakeWakeLock.acquire(1500L);
+            if (shakeWakeLock.isHeld()) {
+                shakeWakeLock.release();
+            }
+            shakeWakeLock.acquire();
+            lastScreenWakeAt = SystemClock.uptimeMillis();
+            handler.removeCallbacks(releaseShakeWake);
+            handler.postDelayed(releaseShakeWake, shakeWakeHoldMs());
         } catch (RuntimeException ignored) {
             // A manufacturer battery restriction can reject a wake lock. The
             // accessibility key mapping remains functional in that case.
         }
     }
 
+    /** Match the display's configured auto-off time so a wake behaves like a key press. */
+    private long shakeWakeHoldMs() {
+        long timeout = DEFAULT_WAKE_HOLD_MS;
+        try {
+            timeout = Settings.System.getInt(getContentResolver(),
+                    Settings.System.SCREEN_OFF_TIMEOUT, (int) DEFAULT_WAKE_HOLD_MS);
+        } catch (RuntimeException ignored) {
+            // Fall back to the default if the setting is unavailable.
+        }
+        return Math.max(MIN_WAKE_HOLD_MS, Math.min(timeout, MAX_WAKE_HOLD_MS));
+    }
+
     private void releaseShakeWakeLock() {
+        handler.removeCallbacks(releaseShakeWake);
         if (shakeWakeLock != null && shakeWakeLock.isHeld()) {
             shakeWakeLock.release();
         }
