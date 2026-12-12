@@ -21,6 +21,11 @@
     <queries>
         <!-- Target of the optional Bluetooth auto-play feature. -->
         <package android:name="com.xs.fm.lite" />
+        <!-- Lets the app picker list every launchable app. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <package android:name="com.miui.securitycenter" />
         <package android:name="com.huawei.systemmanager" />
         <package android:name="com.coloros.safecenter" />

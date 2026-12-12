@@ -18,7 +18,7 @@ A fully offline Android shortcut utility with no ads, analytics, licensing check
 - Volume-up wake while the screen is off, with volume down left as the normal system volume; it can coexist with shake, and at least one wake method stays enabled.
 - Opt-in incoming-call screen wake with a short wake lock; during calls volume keys keep their native behavior.
 - Four persistent-notification shortcuts: screen off, power menu, volume up, and volume down.
-- Optional Bluetooth auto-play: when headphones, a speaker or a car stereo connects, Tomato Music resumes or starts playback.
+- Optional Bluetooth auto-start: when headphones, a speaker or a car stereo connects, the chosen app is opened (Tomato Music by default); if the chosen app is a music player, playback starts or resumes automatically.
 - Environment check checklist for accessibility, notifications, battery optimization, and autostart, with one-tap fixes.
 - One-tap battery-optimization exemption, with a safe fallback to the exemption list or app details.
 - Service health watchdog: if the accessibility service is disabled or stopped, a notification explains the problem and links directly to re-enable it.

@@ -2,8 +2,11 @@ package com.powerbuttonxml.clean;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.os.Build;
@@ -21,7 +24,12 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /** Main settings screen, with only local controls and no ad placeholders. */
 public class MainActivity extends Activity {
@@ -31,11 +39,11 @@ public class MainActivity extends Activity {
     };
     private static final int REQUEST_READ_PHONE_STATE = 21;
     private static final int REQUEST_BLUETOOTH_CONNECT = 22;
-    private static final String BLUETOOTH_PLAYER_PACKAGE = "com.xs.fm.lite";
 
     private Switch wakeOnCallSwitch;
     private Switch volumeUpWakeSwitch;
     private Switch bluetoothAutoPlaySwitch;
+    private TextView bluetoothTargetLabel;
     // Prevents the programmatic re-check of a switch from writing the preference
     // or showing the "keep one wake method" toast again.
     private boolean syncingWakeToggles;
@@ -441,7 +449,8 @@ public class MainActivity extends Activity {
                 PowerButtonService.refreshBluetoothAutoPlay();
                 return;
             }
-            if (!SystemUtils.isPackageInstalled(this, BLUETOOTH_PLAYER_PACKAGE)) {
+            String target = Prefs.bluetoothTargetPackage(this);
+            if (!SystemUtils.isPackageInstalled(this, target)) {
                 bluetoothAutoPlaySwitch.setChecked(false);
                 Toast.makeText(this, R.string.bluetooth_auto_play_missing,
                         Toast.LENGTH_LONG).show();
@@ -457,7 +466,76 @@ public class MainActivity extends Activity {
         });
         card.addView(switchRow(getString(R.string.bluetooth_auto_play_title),
                 getString(R.string.bluetooth_auto_play_detail), bluetoothAutoPlaySwitch));
+
+        LinearLayout targetRow = Ui.horizontal(this);
+        targetRow.setGravity(Gravity.CENTER_VERTICAL);
+        targetRow.setPadding(0, dp(2), 0, dp(10));
+        TextView targetTitle = Ui.text(this, getString(R.string.bluetooth_target_app),
+                15, R.color.text_primary, false);
+        targetTitle.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        targetRow.addView(targetTitle);
+        bluetoothTargetLabel = Ui.text(this, "", 14, R.color.accent, false);
+        targetRow.addView(bluetoothTargetLabel);
+        TextView arrow = Ui.text(this, "›", 20, R.color.text_secondary, false);
+        arrow.setPadding(dp(8), 0, 0, 0);
+        targetRow.addView(arrow);
+        targetRow.setOnClickListener(v -> showBluetoothTargetPicker());
+        card.addView(targetRow);
+        updateBluetoothTargetLabel();
         return card;
+    }
+
+    private void updateBluetoothTargetLabel() {
+        if (bluetoothTargetLabel == null) {
+            return;
+        }
+        String target = Prefs.bluetoothTargetPackage(this);
+        bluetoothTargetLabel.setText(SystemUtils.appLabel(this, target));
+        bluetoothTargetLabel.setTextColor(getColor(
+                SystemUtils.isPackageInstalled(this, target)
+                        ? R.color.accent : R.color.warning));
+    }
+
+    private void showBluetoothTargetPicker() {
+        Intent launcher = new Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER);
+        List<ResolveInfo> resolved = getPackageManager()
+                .queryIntentActivities(launcher, 0);
+        Map<String, String> labels = new HashMap<>();
+        for (ResolveInfo info : resolved) {
+            if (info.activityInfo == null) {
+                continue;
+            }
+            String packageName = info.activityInfo.packageName;
+            if (getPackageName().equals(packageName)
+                    || labels.containsKey(packageName)) {
+                continue;
+            }
+            labels.put(packageName, SystemUtils.appLabel(this, packageName));
+        }
+        if (labels.isEmpty()) {
+            return;
+        }
+        final List<String> packages = new ArrayList<>(labels.keySet());
+        Collections.sort(packages,
+                (left, right) -> labels.get(left).compareToIgnoreCase(labels.get(right)));
+        String[] items = new String[packages.size()];
+        for (int i = 0; i < packages.size(); i++) {
+            items[i] = labels.get(packages.get(i));
+        }
+        // -1 leaves nothing highlighted when the saved target is not launchable.
+        int checked = packages.indexOf(Prefs.bluetoothTargetPackage(this));
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.bluetooth_target_dialog_title)
+                .setSingleChoiceItems(items, checked, (dialog, which) -> {
+                    Prefs.setBluetoothTargetPackage(this, packages.get(which));
+                    updateBluetoothTargetLabel();
+                    PowerButtonService.refreshBluetoothAutoPlay();
+                    dialog.dismiss();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     /**
@@ -634,15 +712,17 @@ public class MainActivity extends Activity {
             }
             PowerButtonService.refreshCallWake();
         }
+        String bluetoothTarget = Prefs.bluetoothTargetPackage(this);
         if (Prefs.bluetoothAutoPlay(this)
                 && (!SystemUtils.hasBluetoothConnect(this)
-                || !SystemUtils.isPackageInstalled(this, BLUETOOTH_PLAYER_PACKAGE))) {
+                || !SystemUtils.isPackageInstalled(this, bluetoothTarget))) {
             Prefs.setBluetoothAutoPlay(this, false);
             if (bluetoothAutoPlaySwitch != null) {
                 bluetoothAutoPlaySwitch.setChecked(false);
             }
             PowerButtonService.refreshBluetoothAutoPlay();
         }
+        updateBluetoothTargetLabel();
         updateStatus();
     }
 

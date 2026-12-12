@@ -73,10 +73,12 @@
     <string name="quick_volume_up">音量加</string>
     <string name="quick_volume_down">音量减</string>
     <string name="bluetooth_auto_play_section">蓝牙自动播放</string>
-    <string name="bluetooth_auto_play_title">连接蓝牙自动播放番茄音乐</string>
-    <string name="bluetooth_auto_play_detail">耳机、音箱或车载蓝牙每次连接时，先让已暂停的番茄音乐继续播放；如果没有在运行，会自动打开并补发播放。需要允许“附近的设备”权限，打开应用时可能短暂点亮屏幕。连接时若其他音乐应用正在播放，则不会打断。需保持无障碍服务开启。</string>
-    <string name="bluetooth_auto_play_missing">未安装番茄音乐，无法开启此功能。</string>
+    <string name="bluetooth_auto_play_title">连接蓝牙自动启动所选应用</string>
+    <string name="bluetooth_auto_play_detail">默认番茄音乐，可点下方“目标应用”更换。每次耳机、音箱或车载蓝牙连接时打开所选应用；若选的是音乐播放器，会自动开始或继续播放。需要允许“附近的设备”权限，打开应用时可能短暂点亮屏幕。连接时若其他音乐应用正在播放，则不会打断。需保持无障碍服务开启。</string>
+    <string name="bluetooth_auto_play_missing">所选应用未安装，请重新选择目标应用。</string>
     <string name="bluetooth_auto_play_permission_denied">未授予“附近的设备”权限，蓝牙自动播放已关闭；可稍后在系统应用设置中授予。</string>
+    <string name="bluetooth_target_app">目标应用</string>
+    <string name="bluetooth_target_dialog_title">选择连接蓝牙后打开的应用</string>
     <string name="reliability">可靠性设置</string>
     <string name="environment_check">环境检测</string>
     <string name="environment_summary_format">%1$d/%2$d 项就绪</string>
@@ -118,5 +120,5 @@
     <string name="done">完成</string>
     <string name="about">应用介绍</string>
     <string name="about_body">按键助手是一款专注于系统快捷操作的工具。你可以把音量加、音量减分别映射为熄屏或打开电源菜单，也可以使用常驻通知中的按钮快速完成这些操作。\n\n亮屏方式支持多档灵敏度摇一摇（带口袋防误亮）和熄屏时的音量上加键亮屏，两种方式可同时开启，并至少保留一种；还可选择开启来电自动亮屏。另有电池优化豁免和增强模式用于提升后台稳定性。\n\n应用完全离线运行，不包含广告、统计追踪、许可证验证或使用时长限制；只读取按键、传感器和通话状态事件，不读取屏幕内容，不收集或上传个人数据。</string>
-    <string name="version">版本 1.2.2</string>
+    <string name="version">版本 1.2.3</string>
 </resources>

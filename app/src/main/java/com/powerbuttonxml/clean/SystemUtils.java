@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCharacteristics;
@@ -231,6 +232,65 @@ public final class SystemUtils {
             context.getPackageManager().getPackageInfo(packageName, 0);
             return true;
         } catch (PackageManager.NameNotFoundException | RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    public static String appLabel(Context context, String packageName) {
+        try {
+            PackageManager manager = context.getPackageManager();
+            ApplicationInfo info = manager.getApplicationInfo(packageName, 0);
+            CharSequence label = info.loadLabel(manager);
+            return label == null || label.length() == 0 ? packageName : label.toString();
+        } catch (PackageManager.NameNotFoundException | RuntimeException ignored) {
+            return packageName;
+        }
+    }
+
+    /**
+     * Best-effort player detection for the Bluetooth target. An app counts as a
+     * player when it declares the audio category, exposes a media browser
+     * service, handles media buttons, or accepts audio-view intents. Tomato
+     * Music is always treated as a player even if a release hides those hints.
+     */
+    public static boolean isMediaPlayerPackage(Context context, String packageName) {
+        if (Prefs.DEFAULT_BLUETOOTH_TARGET.equals(packageName)) {
+            return true;
+        }
+        PackageManager manager = context.getPackageManager();
+        try {
+            ApplicationInfo info = manager.getApplicationInfo(packageName, 0);
+            if (Build.VERSION.SDK_INT >= 26
+                    && info.category == ApplicationInfo.CATEGORY_AUDIO) {
+                return true;
+            }
+        } catch (PackageManager.NameNotFoundException | RuntimeException ignored) {
+            return false;
+        }
+        try {
+            Intent browse = new Intent("android.media.browse.MediaBrowserService");
+            browse.setPackage(packageName);
+            if (!manager.queryIntentServices(browse, 0).isEmpty()) {
+                return true;
+            }
+        } catch (RuntimeException ignored) {
+            // Fall through to the remaining probes.
+        }
+        try {
+            Intent mediaButton = new Intent(Intent.ACTION_MEDIA_BUTTON);
+            mediaButton.setPackage(packageName);
+            if (!manager.queryBroadcastReceivers(mediaButton, 0).isEmpty()) {
+                return true;
+            }
+        } catch (RuntimeException ignored) {
+            // Fall through.
+        }
+        try {
+            Intent viewAudio = new Intent(Intent.ACTION_VIEW);
+            viewAudio.setType("audio/*");
+            viewAudio.setPackage(packageName);
+            return !manager.queryIntentActivities(viewAudio, 0).isEmpty();
+        } catch (RuntimeException ignored) {
             return false;
         }
     }

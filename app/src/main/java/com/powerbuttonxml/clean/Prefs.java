@@ -14,6 +14,7 @@ public final class Prefs {
     public static final int LANGUAGE_SYSTEM = 0;
     public static final int LANGUAGE_ZH = 1;
     public static final int LANGUAGE_EN = 2;
+    public static final String DEFAULT_BLUETOOTH_TARGET = "com.xs.fm.lite";
 
     private Prefs() { }
 
@@ -92,6 +93,16 @@ public final class Prefs {
 
     public static void setBluetoothAutoPlay(Context context, boolean value) {
         get(context).edit().putBoolean("bluetooth_auto_play", value).apply();
+    }
+
+    /** Package opened on A2DP connect. Tomato Music stays the default. */
+    public static String bluetoothTargetPackage(Context context) {
+        return get(context).getString("bluetooth_target_package",
+                DEFAULT_BLUETOOTH_TARGET);
+    }
+
+    public static void setBluetoothTargetPackage(Context context, String value) {
+        get(context).edit().putString("bluetooth_target_package", value).apply();
     }
 
     /**

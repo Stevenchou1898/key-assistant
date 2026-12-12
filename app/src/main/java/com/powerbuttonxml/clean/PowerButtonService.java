@@ -66,7 +66,6 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     // ColorOS builds only ever deliver that replay and no further updates, so a
     // stale sample must not pin the pocket gate to a permanent "near" state.
     private static final long PROXIMITY_STALE_NS = 2_000_000_000L;
-    private static final String TOMATO_PACKAGE = "com.xs.fm.lite";
     // A2DP stacks occasionally deliver two CONNECTED callbacks for one link.
     private static final long BT_CONNECT_DEBOUNCE_MS = 1_500L;
     // Give a paused player time to answer a media key before opening its UI.
@@ -128,6 +127,8 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     private boolean bluetoothAutoPlay;
     private boolean bluetoothReceiverRegistered;
     private long lastBluetoothConnectAt;
+    private String bluetoothTargetPackage = Prefs.DEFAULT_BLUETOOTH_TARGET;
+    private boolean bluetoothTargetIsPlayer;
     // Keeps the screen-on half of a quick double tap from running the normal
     // volume-up mapping (screen off/power menu) right after a wake press.
     private long lastVolumeWakeAt;
@@ -149,17 +150,25 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
     };
 
     private final Runnable bluetoothLaunchPlay = () -> {
-        if (bluetoothAutoPlay && !callAudioActive() && !isMusicActive()) {
+        if (bluetoothAutoPlay && bluetoothTargetIsPlayer
+                && !callAudioActive() && !isMusicActive()) {
             sendMediaPlay();
         }
     };
 
     private final Runnable bluetoothResumeProbe = () -> {
         if (!bluetoothAutoPlay || !SystemUtils.hasBluetoothConnect(this)
-                || callAudioActive() || isMusicActive()) {
+                || callAudioActive()) {
             return;
         }
-        if (!launchTomatoMusic()) {
+        if (!bluetoothTargetIsPlayer) {
+            launchTargetApp();
+            return;
+        }
+        if (isMusicActive()) {
+            return;
+        }
+        if (!launchTargetApp()) {
             // The UI could not be opened (BAL policy); retry the media key once
             // so an already-running but silent session can still resume.
             sendMediaPlay();
@@ -306,6 +315,10 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         wakeOnCall = preferences.getBoolean("wake_on_call", false);
         volumeUpWake = preferences.getBoolean("volume_up_wake", false);
         bluetoothAutoPlay = preferences.getBoolean("bluetooth_auto_play", false);
+        bluetoothTargetPackage = preferences.getString("bluetooth_target_package",
+                Prefs.DEFAULT_BLUETOOTH_TARGET);
+        bluetoothTargetIsPlayer = SystemUtils.isMediaPlayerPackage(
+                this, bluetoothTargetPackage);
         // Thresholds and sampling rates mirror the original app exactly. The
         // detector triggers when the combined acceleration rises ABOVE gravity by
         // more than the threshold; High 2 (0.1 m/s²) is sensitive enough that a
@@ -625,12 +638,21 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
                 || callAudioActive()) {
             return;
         }
+        // A player must not interrupt something already playing; a plain app is
+        // still opened because it does not take over audio focus.
+        if (bluetoothTargetIsPlayer && isMusicActive()) {
+            return;
+        }
         long now = SystemClock.uptimeMillis();
         if (now - lastBluetoothConnectAt < BT_CONNECT_DEBOUNCE_MS) {
             return;
         }
         lastBluetoothConnectAt = now;
         cancelBluetoothPlay();
+        if (!bluetoothTargetIsPlayer) {
+            launchTargetApp();
+            return;
+        }
         // Resume a paused session first; this needs no UI and no screen wake.
         sendMediaPlay();
         handler.postDelayed(bluetoothResumeProbe, BT_RESUME_PROBE_MS);
@@ -641,9 +663,9 @@ public class PowerButtonService extends AccessibilityService implements SensorEv
         handler.removeCallbacks(bluetoothLaunchPlay);
     }
 
-    private boolean launchTomatoMusic() {
+    private boolean launchTargetApp() {
         PackageManager packageManager = getPackageManager();
-        Intent launch = packageManager.getLaunchIntentForPackage(TOMATO_PACKAGE);
+        Intent launch = packageManager.getLaunchIntentForPackage(bluetoothTargetPackage);
         if (launch == null) {
             return false;
         }
