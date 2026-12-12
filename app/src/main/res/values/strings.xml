@@ -33,7 +33,7 @@
     <string name="volume_down">Volume down action</string>
     <string name="shake_to_wake">Shake to wake</string>
     <string name="shake_how_it_works">A shake is detected when the combined acceleration rises above gravity (~9.8 m/s²). Lower threshold = more sensitive; High 2 is just 0.1 m/s², so a light bump of the table wakes the screen. 0.5 s cooldown after each trigger. While listening with the screen off, the CPU is kept awake for an instant response. Pocket-safe shake ignores movement while the proximity sensor is covered.</string>
-    <string name="shake_vendor_note">System note: many phones ship a system lift-to-wake option (Lift to wake, Raise to wake, Pick up to wake, etc.; e.g., ColorOS, MIUI/HyperOS, EMUI/HarmonyOS, OriginOS). When it is on, picking the phone up lights the screen, and the system’s tilt/pocket rule may turn it off again right away. The screen then seems to flash off, and at low shake sensitivity it can look like shaking does nothing. If this happens, turn off the system lift-to-wake option and use this app’s shake-to-wake instead; the app keeps the screen on until the normal auto-off time.</string>
+    <string name="shake_vendor_note">System note: many phones ship a system lift-to-wake option (Lift to wake, Raise to wake, Pick up to wake, etc.; e.g., ColorOS, MIUI/HyperOS, EMUI/HarmonyOS, OriginOS). It can stay on and work together with this app: when the system does not light the screen, shake-to-wake takes over. If the system lights the screen and its tilt/pocket rule turns it off right away, the app notices the quick off while the phone is moving and lights it again (at most twice per episode), holding it for the normal auto-off time. If it is still unstable, turn the system gesture off and keep shake-to-wake only.</string>
     <string name="shake_detail_off">Off · No sensor listening, no extra battery use.</string>
     <string name="shake_detail_format">Trigger threshold %1$s m/s² · Sampling %2$s · 0.5 s cooldown</string>
     <string name="shake_rate_normal">~5 Hz (normal rate)</string>
@@ -100,6 +100,7 @@
     <string name="watchdog_channel_desc">Alerts when the accessibility service is turned off or stopped</string>
     <string name="watchdog_disabled_title">Accessibility service is off</string>
     <string name="watchdog_disabled_text">Key Assistant cannot map volume keys now. Tap to re-enable it in system settings.</string>
+    <string name="watchdog_disabled_text_fallback">The system turned accessibility off, so volume keys are unavailable for now. Shake-to-wake still works. Tap to re-enable.</string>
     <string name="watchdog_stopped_title">Key Assistant service is not running</string>
     <string name="watchdog_stopped_text">The system may have stopped the accessibility service. Tap to re-enable it.</string>
     <string name="watchdog_enable">Re-enable</string>
@@ -114,6 +115,7 @@
     <string name="autostart_button">Open autostart settings</string>
     <string name="notification_title">Key Assistant is running</string>
     <string name="notification_text">Open the notification for quick actions</string>
+    <string name="notification_text_accessibility_off">Accessibility is off: volume keys are unavailable; shake-to-wake still works</string>
     <string name="notification_channel">Persistent service</string>
     <string name="notification_channel_desc">Shows service status and provides quick actions</string>
     <string name="enable_service_first">Enable the accessibility service in system settings first</string>
@@ -123,5 +125,5 @@
     <string name="done">Done</string>
     <string name="about">About</string>
     <string name="about_body">Key Assistant is a focused tool for common system shortcuts. Map volume up or down to turn off the screen or open the power menu, or use the buttons in its persistent notification for quick access.\n\nIt offers six shake-to-wake sensitivity levels plus pocket-safe proximity gating, volume-up wake while the screen is off, and opt-in incoming-call screen wake. Optional battery-optimization exemption and an enhanced mode improve background stability.\n\nThe app works entirely offline. It contains no ads, analytics, license checks, or usage-time limits. It reads only key, sensor and call-state events, never screen content, and does not collect or upload personal data.</string>
-    <string name="version">Version 1.3.1</string>
+    <string name="version">Version 1.3.4</string>
 </resources>

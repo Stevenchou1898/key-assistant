@@ -29,5 +29,10 @@ public class BootReceiver extends BroadcastReceiver {
         // failing silently.
         ServiceWatchdog.ensureChannel(context);
         ServiceWatchdog.schedule(context);
+        // The accessibility service is rebound by the system, but shake must
+        // not depend on that binding.
+        if (Prefs.shakeLevel(context) > 0) {
+            ShakeWakeService.start(context);
+        }
     }
 }

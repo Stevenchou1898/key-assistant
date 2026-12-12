@@ -72,6 +72,16 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="user-initiated volume-key and shake accessibility actions with a persistent reliability notification" />
         </service>
+        <!-- Shake-to-wake runs outside the accessibility service so it keeps
+             working if the system revokes accessibility for this app. -->
+        <service
+            android:name=".ShakeWakeService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="standalone shake-to-wake sensor listener with a persistent reliability notification" />
+        </service>
         <receiver
             android:name=".BootReceiver"
             android:exported="false">

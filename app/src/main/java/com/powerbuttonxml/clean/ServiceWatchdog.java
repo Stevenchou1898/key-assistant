@@ -37,9 +37,11 @@ public class ServiceWatchdog extends BroadcastReceiver {
     private static final int REQUEST_RECHECK = 11;
     private static final int REQUEST_CONTENT = 12;
     private static final int REQUEST_ENABLE = 13;
-    private static final long INTERVAL_MS = 15 * 60 * 1000L;
-    private static final long RECHECK_DELAY_MS = 2 * 60 * 1000L;
-    private static final long ALERT_THROTTLE_MS = 6 * 60 * 60 * 1000L;
+    private static final int REQUEST_QUICK = 14;
+    private static final long INTERVAL_MS = 10 * 60 * 1000L;
+    private static final long RECHECK_DELAY_MS = 90 * 1000L;
+    private static final long QUICK_DELAY_MS = 30 * 1000L;
+    private static final long ALERT_THROTTLE_MS = 30 * 60 * 1000L;
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -51,6 +53,9 @@ public class ServiceWatchdog extends BroadcastReceiver {
             boolean enabled = SystemUtils.isAccessibilityEnabled(context);
             if (!enabled) {
                 cancelRecheck(context);
+                // Ask the fallback service to re-render its notification text;
+                // this also covers a binding loss where onDestroy was skipped.
+                ShakeWakeService.updateNotification(context);
                 notifyStopped(context, false);
                 return;
             }
@@ -86,6 +91,28 @@ public class ServiceWatchdog extends BroadcastReceiver {
         } catch (SecurityException ignored) {
             // Some heavily restricted builds reject alarms; the app still works
             // while it is running, just without proactive health checks.
+        }
+    }
+
+    /**
+     * One-shot check shortly after the accessibility binding disappears, so a
+     * revocation is reported in about half a minute instead of after a full
+     * periodic interval.
+     */
+    public static void scheduleQuickCheck(Context context) {
+        AlarmManager alarmManager =
+                (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (alarmManager == null) {
+            return;
+        }
+        PendingIntent pending = PendingIntent.getBroadcast(context, REQUEST_QUICK,
+                checkIntent(context, false),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        try {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC,
+                    System.currentTimeMillis() + QUICK_DELAY_MS, pending);
+        } catch (SecurityException ignored) {
+            // The periodic alarm still covers this case on restricted builds.
         }
     }
 
@@ -146,12 +173,15 @@ public class ServiceWatchdog extends BroadcastReceiver {
         }
     }
 
-    private static void clearAlert(Context context) {
+    public static void clearAlert(Context context) {
         NotificationManager manager =
                 (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager != null) {
             manager.cancel(ALERT_ID);
         }
+        // A successful rebind proves the setup is healthy again, so the next
+        // revocation deserves its own alert instead of being throttled.
+        Prefs.setWatchdogLastAlert(context, 0L);
     }
 
     private static void notifyStopped(Context context, boolean enabledButNotRunning) {
@@ -187,8 +217,13 @@ public class ServiceWatchdog extends BroadcastReceiver {
 
         String title = strings.getString(enabledButNotRunning
                 ? R.string.watchdog_stopped_title : R.string.watchdog_disabled_title);
-        String text = strings.getString(enabledButNotRunning
-                ? R.string.watchdog_stopped_text : R.string.watchdog_disabled_text);
+        String text;
+        if (!enabledButNotRunning && Prefs.shakeLevel(context) > 0) {
+            text = strings.getString(R.string.watchdog_disabled_text_fallback);
+        } else {
+            text = strings.getString(enabledButNotRunning
+                    ? R.string.watchdog_stopped_text : R.string.watchdog_disabled_text);
+        }
 
         Notification.Builder builder;
         if (Build.VERSION.SDK_INT >= 26) {

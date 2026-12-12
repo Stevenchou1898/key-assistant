@@ -261,6 +261,13 @@ public class MainActivity extends Activity {
                     previousShakeLevel[0] = position;
                     Prefs.setShakeLevel(this, position);
                     shakeDetail.setText(shakeDetailText(position));
+                    // Also reconcile here: the accessibility service may be off,
+                    // in which case nothing else starts the standalone listener.
+                    if (position > 0) {
+                        ShakeWakeService.start(this);
+                    } else {
+                        ShakeWakeService.stop(this);
+                    }
                     // At least one screen-wake method stays available. Turning
                     // shake off while volume-up wake is off enables volume-up
                     // wake instead of silently leaving both disabled.
@@ -733,6 +740,16 @@ public class MainActivity extends Activity {
             PowerButtonService.refreshBluetoothAutoPlay();
         }
         updateBluetoothTargetLabel();
+        // Keep the fallback listener in sync with the stored setting, including
+        // after the app was force-stopped or updated in the background.
+        if (Prefs.shakeLevel(this) > 0) {
+            if (!ShakeWakeService.isRunning()) {
+                ShakeWakeService.start(this);
+            }
+        } else if (ShakeWakeService.isRunning()) {
+            ShakeWakeService.stop(this);
+        }
+        ServiceWatchdog.clearAlert(this);
         updateStatus();
     }
 

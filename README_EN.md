@@ -13,7 +13,8 @@ A fully offline Android shortcut utility with no ads, analytics, licensing check
 - Map volume up and volume down independently to screen-off, power menu, or normal volume behavior.
 - Double-tap volume up to toggle the flashlight and volume down to open the camera by default, triggered within 0.35 s; both can be changed or disabled.
 - Visible system volume panel and key-press sound for volume shortcuts.
-- Six shake-to-wake sensitivity levels, with optional screen-on listening. Many phones have a system lift-to-wake option (ColorOS, MIUI/HyperOS, EMUI/HarmonyOS, OriginOS, etc.) that lights the screen on pickup and may then turn it off again; disable that system gesture and use the app's shake instead. The app's own wake holds the screen until the normal auto-off time.
+- Six shake-to-wake sensitivity levels, with optional screen-on listening. Shake runs in a standalone foreground service, so it keeps working even if the system turns accessibility off.
+- Coexists with the system lift-to-wake option (ColorOS, MIUI/HyperOS, EMUI/HarmonyOS, OriginOS, etc.): shake lights the screen when the system does not, and if the system wakes and then quickly sleeps the screen while the phone is moving, the app lights it again (at most twice per episode) and holds it until the normal auto-off time.
 - Pocket-safe shake: while the proximity sensor is covered (pocket/bag), shake movement is ignored so walking no longer wakes the screen, without lowering sensitivity.
 - Volume-up wake while the screen is off, with volume down left as the normal system volume; it can coexist with shake, and at least one wake method stays enabled.
 - Opt-in incoming-call screen wake with a short wake lock; during calls volume keys keep their native behavior.
