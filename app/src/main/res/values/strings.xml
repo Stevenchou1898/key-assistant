@@ -33,6 +33,7 @@
     <string name="volume_down">Volume down action</string>
     <string name="shake_to_wake">Shake to wake</string>
     <string name="shake_how_it_works">A shake is detected when the combined acceleration rises above gravity (~9.8 m/s²). Lower threshold = more sensitive; High 2 is just 0.1 m/s², so a light bump of the table wakes the screen. 0.5 s cooldown after each trigger. While listening with the screen off, the CPU is kept awake for an instant response. Pocket-safe shake ignores movement while the proximity sensor is covered.</string>
+    <string name="shake_vendor_note">System note: many phones ship a system lift-to-wake option (Lift to wake, Raise to wake, Pick up to wake, etc.; e.g., ColorOS, MIUI/HyperOS, EMUI/HarmonyOS, OriginOS). When it is on, picking the phone up lights the screen, and the system’s tilt/pocket rule may turn it off again right away. The screen then seems to flash off, and at low shake sensitivity it can look like shaking does nothing. If this happens, turn off the system lift-to-wake option and use this app’s shake-to-wake instead; the app keeps the screen on until the normal auto-off time.</string>
     <string name="shake_detail_off">Off · No sensor listening, no extra battery use.</string>
     <string name="shake_detail_format">Trigger threshold %1$s m/s² · Sampling %2$s · 0.5 s cooldown</string>
     <string name="shake_rate_normal">~5 Hz (normal rate)</string>

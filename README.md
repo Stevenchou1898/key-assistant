@@ -8,7 +8,7 @@
 
 [下载最新 APK](https://github.com/Stevenchou1898/key-assistant/releases/latest) · [查看使用示例](docs/usage-examples.md) · [English](README_EN.md)
 
-v1.3.2 APK SHA-256：`c42e5880bd2eda58cbd64b4476bfd19801c1b3a78be4ce70137f309e4fe6db84`
+v1.3.3 APK SHA-256：`3e652df2b8b86493df4f65dd645a9a2d34ebc0890c3349fe426358db69aaa9ca`
 
 ## 功能
 
@@ -44,7 +44,7 @@ v1.3.2 APK SHA-256：`c42e5880bd2eda58cbd64b4476bfd19801c1b3a78be4ce70137f309e4f
 
 ## 快速开始
 
-1. 从 [Releases](https://github.com/Stevenchou1898/key-assistant/releases/latest) 下载并安装 `key-assistant-v1.3.2.apk`。
+1. 从 [Releases](https://github.com/Stevenchou1898/key-assistant/releases/latest) 下载并安装 `key-assistant-v1.3.3.apk`。
 2. 打开应用，按引导进入系统设置，开启“按键助手”的无障碍服务；若系统提供“无障碍按钮”，把位置选为“导航栏”可停靠在底部角落，选择“悬浮按钮”会一直显示桌面小图标，不需要时也可关闭。
 3. 在“环境检测”中逐项完成通知权限、电池优化与自启动设置，全部为 ✓ 时后台最稳定。
 4. 返回应用，设置音量键动作和摇一摇灵敏度。
@@ -125,6 +125,7 @@ app/src/main/
 - 音量键拦截依赖系统无障碍服务，部分厂商系统可能限制后台服务。
 - 熄屏、电源菜单和音量面板的实际表现由设备系统版本与厂商实现决定。
 - 摇一摇需要加速度传感器；息屏监听可用性可能受厂商省电策略影响。
+- 许多手机系统都提供“拿起手机亮屏/抬起唤醒”（如 ColorOS、MIUI/HyperOS、EMUI/HarmonyOS、OriginOS 等）。开启后可能在拿起时先亮屏、随后按倾斜或口袋规则立刻熄屏，表现为“亮一下就灭”；建议关闭该系统手势，改用本应用的摇一摇（高灵敏度 1 或 2）。应用自己触发的亮屏会保持到系统自动熄屏时间。
 - 口袋防误亮需要距离传感器；没有该传感器的设备会退化为普通摇一摇。
 - 熄屏音量上键亮屏依赖系统在熄屏时把音量键事件交给无障碍服务，部分厂商可能不转发，此时可继续使用摇一摇作为兜底。
 - 来电自动亮屏依赖电话权限与系统的锁屏显示策略；系统的口袋/防误触模式或勿扰模式仍可能主动压暗来电界面。

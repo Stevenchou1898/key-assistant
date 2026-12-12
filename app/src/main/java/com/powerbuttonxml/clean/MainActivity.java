@@ -277,6 +277,10 @@ public class MainActivity extends Activity {
                     }
                 }));
         card.addView(shakeDetail);
+        TextView vendorNote = Ui.text(this, getString(R.string.shake_vendor_note), 12,
+                R.color.text_secondary, false);
+        vendorNote.setPadding(0, 0, 0, dp(4));
+        card.addView(vendorNote);
         return card;
     }
 

@@ -33,6 +33,7 @@
     <string name="volume_down">音量减动作</string>
     <string name="shake_to_wake">摇一摇唤醒</string>
     <string name="shake_how_it_works">按加速度合成值高出重力（约 9.8 m/s²）的幅度判定摇动：阈值越低越灵敏，高灵敏度 2 仅 0.1 m/s²，轻碰桌面即可唤醒。每次触发后冷却 0.5 秒。熄屏监听时保持 CPU 唤醒，确保一晃即亮。开启“口袋防误亮”后，距离传感器被遮挡时会忽略晃动。</string>
+    <string name="shake_vendor_note">系统提示：许多手机系统都带“拿起手机亮屏/抬起唤醒/拿起设备唤醒”（如 ColorOS、MIUI/HyperOS、EMUI/HarmonyOS、OriginOS 等）。开启后，拿起手机时系统会先点亮屏幕，随后系统的倾斜或口袋规则又把它熄掉，看起来像“亮一下就灭”；低灵敏度下还可能像摇不醒。遇到这种情况，请关闭系统的拿起亮屏，改用本应用的摇一摇——本应用亮屏后会保持到系统自动熄屏时间。</string>
     <string name="shake_detail_off">已关闭 · 不监听传感器，不额外耗电。</string>
     <string name="shake_detail_format">触发阈值 %1$s m/s² · 采样 %2$s · 冷却 0.5 秒</string>
     <string name="shake_rate_normal">约 5 Hz（普通档）</string>
