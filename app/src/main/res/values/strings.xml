@@ -115,7 +115,10 @@
     <string name="autostart_button">Open autostart settings</string>
     <string name="notification_title">Key Assistant is running</string>
     <string name="notification_text">Open the notification for quick actions</string>
-    <string name="notification_text_accessibility_off">Accessibility is off: volume keys are unavailable; shake-to-wake still works</string>
+    <string name="notification_title_accessibility_off">Key Assistant · Accessibility is off</string>
+    <string name="notification_text_accessibility_off">Volume keys are unavailable; shake-to-wake still works. Tap to re-enable.</string>
+    <string name="notification_wake_source_app">Last wake: Key Assistant</string>
+    <string name="notification_wake_source_system">Last wake: system (lift to wake)</string>
     <string name="notification_channel">Persistent service</string>
     <string name="notification_channel_desc">Shows service status and provides quick actions</string>
     <string name="enable_service_first">Enable the accessibility service in system settings first</string>
@@ -125,5 +128,5 @@
     <string name="done">Done</string>
     <string name="about">About</string>
     <string name="about_body">Key Assistant is a focused tool for common system shortcuts. Map volume up or down to turn off the screen or open the power menu, or use the buttons in its persistent notification for quick access.\n\nIt offers six shake-to-wake sensitivity levels plus pocket-safe proximity gating, volume-up wake while the screen is off, and opt-in incoming-call screen wake. Optional battery-optimization exemption and an enhanced mode improve background stability.\n\nThe app works entirely offline. It contains no ads, analytics, license checks, or usage-time limits. It reads only key, sensor and call-state events, never screen content, and does not collect or upload personal data.</string>
-    <string name="version">Version 1.3.4</string>
+    <string name="version">Version 1.3.5</string>
 </resources>

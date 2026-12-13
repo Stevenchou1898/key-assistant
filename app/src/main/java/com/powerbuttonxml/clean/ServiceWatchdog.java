@@ -56,11 +56,20 @@ public class ServiceWatchdog extends BroadcastReceiver {
                 // Ask the fallback service to re-render its notification text;
                 // this also covers a binding loss where onDestroy was skipped.
                 ShakeWakeService.updateNotification(context);
+                if (ShakeWakeService.isRunning()) {
+                    // The ongoing notification is already visible and carries
+                    // the warning, so do not post a second alert.
+                    ServiceNotification.setIssueState(context,
+                            ServiceNotification.STATE_ACCESSIBILITY_DISABLED);
+                    clearAlert(context);
+                    return;
+                }
                 notifyStopped(context, false);
                 return;
             }
             if (PowerButtonService.isRunning()) {
                 cancelRecheck(context);
+                ServiceNotification.clearIssue(context);
                 clearAlert(context);
                 return;
             }
@@ -68,6 +77,12 @@ public class ServiceWatchdog extends BroadcastReceiver {
             // confirm with one delayed recheck before raising an alert.
             if (!intent.getBooleanExtra(EXTRA_RECHECK, false)) {
                 scheduleRecheck(context);
+                return;
+            }
+            if (ShakeWakeService.isRunning()) {
+                ServiceNotification.setIssueState(context,
+                        ServiceNotification.STATE_SERVICE_STOPPED);
+                clearAlert(context);
                 return;
             }
             notifyStopped(context, true);

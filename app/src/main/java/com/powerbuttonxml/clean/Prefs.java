@@ -168,6 +168,16 @@ public final class Prefs {
         get(context).edit().putBoolean("autostart_confirmed", value).apply();
     }
 
+    /** Last observed screen-on source, shown in the persistent notification. */
+    public static int wakeSource(Context context) {
+        return get(context).getInt("wake_source",
+                ScreenWakeState.WAKE_SOURCE_UNKNOWN);
+    }
+
+    public static void setWakeSource(Context context, int value) {
+        get(context).edit().putInt("wake_source", value).apply();
+    }
+
     /** Throttles repeated reliability alerts once the user has dismissed one. */
     public static long watchdogLastAlert(Context context) {
         return get(context).getLong("watchdog_last_alert", 0L);

@@ -20,6 +20,13 @@ final class ScreenWakeState {
     private static final long MIN_HOLD_MS = 5_000L;
     private static final long MAX_HOLD_MS = 60_000L;
     private static final long DEFAULT_HOLD_MS = 30_000L;
+    // A screen-on broadcast that follows our own wake request by less than this
+    // is attributed to the app; anything later is treated as a system wake.
+    private static final long WAKE_ATTRIBUTION_MS = 5_000L;
+
+    static final int WAKE_SOURCE_UNKNOWN = 0;
+    static final int WAKE_SOURCE_SYSTEM = 1;
+    static final int WAKE_SOURCE_APP = 2;
 
     private static final Handler handler = new Handler(Looper.getMainLooper());
     private static PowerManager.WakeLock wakeLock;
@@ -27,6 +34,9 @@ final class ScreenWakeState {
 
     /** Uptime of the last requested wake; used to swallow an accidental key press. */
     static volatile long lastWakeAt;
+
+    /** Uptime of the last wake request that actually had to light the display. */
+    private static volatile long lastAppWakeAt;
 
     private ScreenWakeState() { }
 
@@ -50,6 +60,8 @@ final class ScreenWakeState {
         if (pm.isInteractive()) {
             return;
         }
+        long requestedAt = lastWakeAt;
+        lastAppWakeAt = requestedAt;
         try {
             if (wakeLock == null) {
                 wakeLock = pm.newWakeLock(
@@ -67,7 +79,26 @@ final class ScreenWakeState {
         } catch (RuntimeException ignored) {
             // A manufacturer battery policy can reject the lock; the caller's
             // other fallback (for example the system lift-to-wake) still works.
+            if (lastAppWakeAt == requestedAt) {
+                lastAppWakeAt = 0L;
+            }
         }
+    }
+
+    /**
+     * Attributes a screen-on broadcast and remembers the result for the
+     * persistent notification. A wake requested by any of our services is
+     * consumed here so a later system wake is not misreported.
+     */
+    static int recordScreenOn(Context context) {
+        long now = SystemClock.uptimeMillis();
+        long requestedAt = lastAppWakeAt;
+        int source = requestedAt > 0L && now >= requestedAt
+                && now - requestedAt <= WAKE_ATTRIBUTION_MS
+                ? WAKE_SOURCE_APP : WAKE_SOURCE_SYSTEM;
+        lastAppWakeAt = 0L;
+        Prefs.setWakeSource(context, source);
+        return source;
     }
 
     private static void releaseLock() {

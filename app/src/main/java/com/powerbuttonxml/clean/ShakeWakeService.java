@@ -141,8 +141,7 @@ public class ShakeWakeService extends Service implements SensorEventListener {
     public void onCreate() {
         super.onCreate();
         instance = this;
-        ServiceNotification.startForeground(this,
-                !SystemUtils.isAccessibilityEnabled(this));
+        ServiceNotification.startForeground(this);
         preferences = getSharedPreferences("power_button_clean", MODE_PRIVATE);
         preferences.registerOnSharedPreferenceChangeListener(preferenceListener);
         sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
@@ -205,6 +204,7 @@ public class ShakeWakeService extends Service implements SensorEventListener {
         long now = SystemClock.uptimeMillis();
         screenOn = true;
         lastScreenOnAt = now;
+        ScreenWakeState.recordScreenOn(this);
         screenOnGuardActive = shakeLevel > 0;
         handler.removeCallbacks(screenOnGuardEnd);
         if (screenOnGuardActive) {
@@ -272,8 +272,7 @@ public class ShakeWakeService extends Service implements SensorEventListener {
     }
 
     private void updateNotification() {
-        ServiceNotification.startForeground(this,
-                !SystemUtils.isAccessibilityEnabled(this));
+        ServiceNotification.startForeground(this);
     }
 
     private void registerScreenReceiver() {

@@ -78,6 +78,7 @@ public class PowerButtonService extends AccessibilityService {
     private boolean volumeUpWake;
     private boolean bluetoothAutoPlay;
     private boolean bluetoothReceiverRegistered;
+    private boolean screenReceiverRegistered;
     private long lastBluetoothConnectAt;
     private String bluetoothTargetPackage = Prefs.DEFAULT_BLUETOOTH_TARGET;
     private boolean bluetoothTargetIsPlayer;
@@ -138,6 +139,21 @@ public class PowerButtonService extends AccessibilityService {
         }
     };
 
+    // The shake service normally owns screen-on tracking because it already
+    // listens for screen events. This receiver covers the case where shake is
+    // off and this accessibility service owns the notification alone.
+    private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null || !Intent.ACTION_SCREEN_ON.equals(intent.getAction())
+                    || ShakeWakeService.isRunning()) {
+                return;
+            }
+            ScreenWakeState.recordScreenOn(PowerButtonService.this);
+            ServiceNotification.refresh(PowerButtonService.this);
+        }
+    };
+
 
     // NOTE: do not override attachBaseContext here. Wrapping the base context of
     // an AccessibilityService with createConfigurationContext interferes with the
@@ -161,8 +177,10 @@ public class PowerButtonService extends AccessibilityService {
         // field defaults to 0 and would otherwise hand ownership to this
         // service even when shake is enabled.
         reloadSettings();
+        ServiceNotification.clearIssue(this);
         ServiceNotification.ensureChannel(this);
         startInForeground();
+        registerScreenReceiver();
         // Re-arm the periodic health check; the system may have rebooted since
         // the last time the service was bound.
         ServiceWatchdog.ensureChannel(this);
@@ -177,6 +195,7 @@ public class PowerButtonService extends AccessibilityService {
             preferences.unregisterOnSharedPreferenceChangeListener(preferenceListener);
         }
         unregisterBluetoothReceiver();
+        unregisterScreenReceiver();
         stopCallListening();
         cancelPendingSingles();
         ServiceWatchdog.scheduleQuickCheck(this);
@@ -447,6 +466,18 @@ public class PowerButtonService extends AccessibilityService {
         return instance != null;
     }
 
+    /** Rebuilds the persistent notification while this service owns it. */
+    public static void updateNotification(Context context) {
+        PowerButtonService service = instance;
+        if (service != null) {
+            service.handler.post(() -> {
+                if (instance == service) {
+                    service.startInForeground();
+                }
+            });
+        }
+    }
+
     public static void adjustVolume(Context context, boolean increase) {
         AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         if (audio == null) {
@@ -497,6 +528,31 @@ public class PowerButtonService extends AccessibilityService {
             // The system may already have removed the receiver during teardown.
         }
         bluetoothReceiverRegistered = false;
+    }
+
+    private void registerScreenReceiver() {
+        if (screenReceiverRegistered) {
+            return;
+        }
+        IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(screenReceiver, filter);
+        }
+        screenReceiverRegistered = true;
+    }
+
+    private void unregisterScreenReceiver() {
+        if (!screenReceiverRegistered) {
+            return;
+        }
+        try {
+            unregisterReceiver(screenReceiver);
+        } catch (IllegalArgumentException ignored) {
+            // The system may already have removed the receiver during teardown.
+        }
+        screenReceiverRegistered = false;
     }
 
     private void handleBluetoothConnected() {
@@ -763,6 +819,6 @@ public class PowerButtonService extends AccessibilityService {
             return;
         }
         ShakeWakeService.stop(this);
-        ServiceNotification.startForeground(this, false);
+        ServiceNotification.startForeground(this);
     }
 }

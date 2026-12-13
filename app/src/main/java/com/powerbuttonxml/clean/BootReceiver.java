@@ -29,6 +29,9 @@ public class BootReceiver extends BroadcastReceiver {
         // failing silently.
         ServiceWatchdog.ensureChannel(context);
         ServiceWatchdog.schedule(context);
+        // The screen that is on after a boot was lit by the system, not by a
+        // wake request from a previous process.
+        Prefs.setWakeSource(context, ScreenWakeState.WAKE_SOURCE_SYSTEM);
         // The accessibility service is rebound by the system, but shake must
         // not depend on that binding.
         if (Prefs.shakeLevel(context) > 0) {

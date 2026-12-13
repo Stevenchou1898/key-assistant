@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
+import android.provider.Settings;
 import android.widget.RemoteViews;
 
 /**
@@ -24,7 +25,34 @@ final class ServiceNotification {
     static final String CHANNEL_ID = "power_button_service";
     static final int NOTIFICATION_ID = 1001;
 
+    static final int STATE_NORMAL = 0;
+    static final int STATE_ACCESSIBILITY_DISABLED = 1;
+    static final int STATE_SERVICE_STOPPED = 2;
+
+    // Process-local watchdog state. The accessibility-disabled case is derived
+    // from Settings on every build, so only the "enabled but not bound" state
+    // needs to be carried here.
+    private static volatile int issueState = STATE_NORMAL;
+
     private ServiceNotification() { }
+
+    static void setIssueState(Context context, int state) {
+        issueState = state;
+        refresh(context);
+    }
+
+    static void clearIssue(Context context) {
+        issueState = STATE_NORMAL;
+    }
+
+    /** Re-renders the notification through whichever service currently owns it. */
+    static void refresh(Context context) {
+        if (ShakeWakeService.isRunning()) {
+            ShakeWakeService.updateNotification(context);
+        } else if (PowerButtonService.isRunning()) {
+            PowerButtonService.updateNotification(context);
+        }
+    }
 
     static void ensureChannel(Context context) {
         if (Build.VERSION.SDK_INT < 26) {
@@ -44,12 +72,23 @@ final class ServiceNotification {
         manager.createNotificationChannel(channel);
     }
 
-    static Notification build(Context context, boolean accessibilityOff) {
+    static Notification build(Context context) {
         ensureChannel(context);
         Context strings = LocaleHelper.wrap(context);
-        Intent openApp = new Intent(context, MainActivity.class)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent contentIntent = PendingIntent.getActivity(context, 0, openApp,
+        int state = issueState;
+        if (!SystemUtils.isAccessibilityEnabled(context)) {
+            state = STATE_ACCESSIBILITY_DISABLED;
+        }
+        Intent contentTarget;
+        if (state == STATE_NORMAL) {
+            contentTarget = new Intent(context, MainActivity.class);
+        } else {
+            // The warning is actionable: tapping the notification opens the
+            // accessibility page where the user can restore the service.
+            contentTarget = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+        }
+        contentTarget.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent contentIntent = PendingIntent.getActivity(context, 0, contentTarget,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder builder;
         if (Build.VERSION.SDK_INT >= 26) {
@@ -75,12 +114,24 @@ final class ServiceNotification {
                 R.id.notification_volume_up, R.id.notification_volume_up_action,
                 R.drawable.ic_action_volume_up, NotificationActionReceiver.ACTION_VOLUME_UP, 4);
 
+        String wakeSource = strings.getString(wakeSourceLabel(Prefs.wakeSource(context)));
+        compactViews.setTextViewText(R.id.notification_wake_source, wakeSource);
+        expandedViews.setTextViewText(R.id.notification_wake_source, wakeSource);
+
+        int titleRes = R.string.notification_title;
+        int textRes = R.string.notification_text;
+        if (state == STATE_ACCESSIBILITY_DISABLED) {
+            titleRes = R.string.notification_title_accessibility_off;
+            textRes = R.string.notification_text_accessibility_off;
+        } else if (state == STATE_SERVICE_STOPPED) {
+            titleRes = R.string.watchdog_stopped_title;
+            textRes = R.string.watchdog_stopped_text;
+        }
+
         return builder
                 .setSmallIcon(R.drawable.ic_stat_power)
-                .setContentTitle(strings.getString(R.string.notification_title))
-                .setContentText(strings.getString(accessibilityOff
-                        ? R.string.notification_text_accessibility_off
-                        : R.string.notification_text))
+                .setContentTitle(strings.getString(titleRes))
+                .setContentText(strings.getString(textRes))
                 .setContentIntent(contentIntent)
                 .setOngoing(true)
                 .setDefaults(0)
@@ -93,13 +144,24 @@ final class ServiceNotification {
                 .build();
     }
 
-    static void startForeground(Service service, boolean accessibilityOff) {
-        Notification notification = build(service, accessibilityOff);
+    static void startForeground(Service service) {
+        Notification notification = build(service);
         if (Build.VERSION.SDK_INT >= 34) {
             service.startForeground(NOTIFICATION_ID, notification,
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         } else {
             service.startForeground(NOTIFICATION_ID, notification);
+        }
+    }
+
+    private static int wakeSourceLabel(int source) {
+        switch (source) {
+            case ScreenWakeState.WAKE_SOURCE_APP:
+                return R.string.notification_wake_source_app;
+            default:
+                // Before the first observed screen-on, the display cannot have
+                // been lit by a request from this process, so report system.
+                return R.string.notification_wake_source_system;
         }
     }
 
