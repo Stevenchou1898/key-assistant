@@ -24,10 +24,13 @@ import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
+import android.util.Log;
 import android.view.KeyEvent;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Foreground accessibility service for volume-key mapping and call wake.
@@ -40,10 +43,9 @@ import java.util.List;
  * onServiceConnected instead of being trusted from a previous process.
  */
 public class PowerButtonService extends AccessibilityService {
+    private static final String TAG = "PowerButtonClean";
     // Two presses of the same volume key within this window count as a double tap.
     private static final long DOUBLE_PRESS_TIMEOUT_MS = 350L;
-    // Bright-screen hold for an incoming-call wake.
-    private static final long CALL_WAKE_TIMEOUT_MS = 10_000L;
     // A2DP stacks occasionally deliver two CONNECTED callbacks for one link.
     private static final long BT_CONNECT_DEBOUNCE_MS = 1_500L;
     // Give a paused player time to answer a media key before opening its UI.
@@ -86,6 +88,10 @@ public class PowerButtonService extends AccessibilityService {
     // volume-up mapping (screen off/power menu) right after a wake press.
     private long lastVolumeWakeAt;
     private final List<CallRegistration> callRegistrations = new ArrayList<>();
+    // Subscription ids currently in RINGING. Kept so a call waiting while the
+    // other line is already off-hook is not released by that line's state
+    // change, and so dual-SIM teardown cannot drop a still-ringing call.
+    private final Set<Integer> ringingSubscriptions = new HashSet<>();
 
     private final Runnable bluetoothLaunchPlay = () -> {
         if (bluetoothAutoPlay && bluetoothTargetIsPlayer
@@ -197,6 +203,8 @@ public class PowerButtonService extends AccessibilityService {
         unregisterBluetoothReceiver();
         unregisterScreenReceiver();
         stopCallListening();
+        ringingSubscriptions.clear();
+        ScreenWakeState.releaseCallWake();
         cancelPendingSingles();
         ServiceWatchdog.scheduleQuickCheck(this);
         ShakeWakeService.updateNotification(this);
@@ -641,6 +649,8 @@ public class PowerButtonService extends AccessibilityService {
     private void updateCallListening() {
         stopCallListening();
         if (!wakeOnCall || !SystemUtils.hasReadPhoneState(this)) {
+            ringingSubscriptions.clear();
+            ScreenWakeState.releaseCallWake();
             return;
         }
         TelephonyManager base = (TelephonyManager) getSystemService(TELEPHONY_SERVICE);
@@ -678,14 +688,21 @@ public class PowerButtonService extends AccessibilityService {
         }
     }
 
+    @SuppressLint("MissingPermission") // hasReadPhoneState() gates updateCallListening().
     private void registerCallListener(TelephonyManager manager) {
         try {
+            int subscriptionId = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
+            try {
+                subscriptionId = manager.getSubscriptionId();
+            } catch (RuntimeException ignored) {
+                // Fall back to the shared invalid id; the callback still works.
+            }
             if (Build.VERSION.SDK_INT >= 31) {
-                ModernCallCallback callback = new ModernCallCallback();
+                ModernCallCallback callback = new ModernCallCallback(subscriptionId);
                 Api31.register(manager, getMainExecutor(), callback);
                 callRegistrations.add(new CallRegistration(manager, callback, true));
             } else {
-                LegacyCallListener listener = new LegacyCallListener();
+                LegacyCallListener listener = new LegacyCallListener(subscriptionId);
                 manager.listen(listener, PhoneStateListener.LISTEN_CALL_STATE);
                 callRegistrations.add(new CallRegistration(manager, listener, false));
             }
@@ -712,11 +729,33 @@ public class PowerButtonService extends AccessibilityService {
         callRegistrations.clear();
     }
 
-    private void handleIncomingCall() {
-        if (!wakeOnCall || isInteractive()) {
+    /**
+     * Runs on the main thread for every telephony state change. The screen must
+     * be held for the entire ring: on the observed failure the display was
+     * still on at RINGING, so wake() skipped it, and ColorOS then slept the
+     * display 0.7 s later while InCallUI was starting. A dedicated call lock is
+     * acquired even when interactive and released as soon as the call leaves
+     * RINGING (answered, rejected, or missed).
+     */
+    private void handleCallState(int subscriptionId, int state) {
+        if (state == TelephonyManager.CALL_STATE_RINGING) {
+            ringingSubscriptions.add(subscriptionId);
+            if (!wakeOnCall) {
+                return;
+            }
+            ScreenWakeState.holdForCall(this);
+            Log.i(TAG, "RINGING on subscription " + subscriptionId
+                    + ": holding screen on");
             return;
         }
-        ScreenWakeState.wake(this, CALL_WAKE_TIMEOUT_MS);
+        boolean wasRinging = ringingSubscriptions.remove(subscriptionId);
+        if (ringingSubscriptions.isEmpty()) {
+            ScreenWakeState.releaseCallWake();
+            if (wasRinging) {
+                Log.i(TAG, "Call state " + state + " on subscription "
+                        + subscriptionId + ": released call wake");
+            }
+        }
     }
 
     private static final class CallRegistration {
@@ -749,21 +788,31 @@ public class PowerButtonService extends AccessibilityService {
     @TargetApi(Build.VERSION_CODES.S)
     private final class ModernCallCallback extends TelephonyCallback
             implements TelephonyCallback.CallStateListener {
+        private final int subscriptionId;
+
+        ModernCallCallback(int subscriptionId) {
+            this.subscriptionId = subscriptionId;
+        }
+
         @Override
         public void onCallStateChanged(int state) {
-            if (state == TelephonyManager.CALL_STATE_RINGING) {
-                handleIncomingCall();
-            }
+            int id = subscriptionId;
+            handler.post(() -> handleCallState(id, state));
         }
     }
 
     @SuppressWarnings("deprecation")
     private final class LegacyCallListener extends PhoneStateListener {
+        private final int subscriptionId;
+
+        LegacyCallListener(int subscriptionId) {
+            this.subscriptionId = subscriptionId;
+        }
+
         @Override
         public void onCallStateChanged(int state, String phoneNumber) {
-            if (state == TelephonyManager.CALL_STATE_RINGING) {
-                handleIncomingCall();
-            }
+            int id = subscriptionId;
+            handler.post(() -> handleCallState(id, state));
         }
     }
 

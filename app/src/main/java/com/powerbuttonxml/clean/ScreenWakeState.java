@@ -28,9 +28,18 @@ final class ScreenWakeState {
     static final int WAKE_SOURCE_SYSTEM = 1;
     static final int WAKE_SOURCE_APP = 2;
 
+    // Incoming calls need a lock of their own. wake() intentionally does
+    // nothing while the display is already on, but on ColorOS the screen-off
+    // timer can fire a few hundred milliseconds after RINGING starts, while
+    // InCallUI is still coming up. The call lock is therefore acquired even
+    // when interactive and stays held for the whole ring.
+    private static final long CALL_WAKE_MAX_MS = 120_000L;
+
     private static final Handler handler = new Handler(Looper.getMainLooper());
     private static PowerManager.WakeLock wakeLock;
+    private static PowerManager.WakeLock callWakeLock;
     private static final Runnable release = ScreenWakeState::releaseLock;
+    private static final Runnable releaseCall = ScreenWakeState::releaseCallLock;
 
     /** Uptime of the last requested wake; used to swallow an accidental key press. */
     static volatile long lastWakeAt;
@@ -82,6 +91,58 @@ final class ScreenWakeState {
             if (lastAppWakeAt == requestedAt) {
                 lastAppWakeAt = 0L;
             }
+        }
+    }
+
+    /**
+     * Keeps the display awake for the whole incoming-call ring, including when
+     * the screen happened to be on at the RINGING transition. Released as soon
+     * as the call is answered, rejected, or missed. The timeout is only a
+     * safety net in case no further telephony state arrives; the call listener
+     * normally releases the lock itself.
+     */
+    static void holdForCall(Context context) {
+        PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+        if (pm == null) {
+            return;
+        }
+        lastWakeAt = SystemClock.uptimeMillis();
+        long requestedAt = lastWakeAt;
+        lastAppWakeAt = requestedAt;
+        try {
+            if (callWakeLock == null) {
+                callWakeLock = pm.newWakeLock(
+                        PowerManager.ACQUIRE_CAUSES_WAKEUP
+                                | PowerManager.SCREEN_BRIGHT_WAKE_LOCK,
+                        "PowerButtonClean:CallWake");
+                callWakeLock.setReferenceCounted(false);
+            }
+            if (!callWakeLock.isHeld()) {
+                callWakeLock.acquire();
+            }
+            handler.removeCallbacks(releaseCall);
+            handler.postDelayed(releaseCall, CALL_WAKE_MAX_MS);
+        } catch (RuntimeException ignored) {
+            // A manufacturer battery policy can reject the lock; call wake
+            // then falls back to whatever InCallUI itself is allowed to do.
+            if (lastAppWakeAt == requestedAt) {
+                lastAppWakeAt = 0L;
+            }
+        }
+    }
+
+    static void releaseCallWake() {
+        handler.removeCallbacks(releaseCall);
+        releaseCallLock();
+    }
+
+    private static void releaseCallLock() {
+        try {
+            if (callWakeLock != null && callWakeLock.isHeld()) {
+                callWakeLock.release();
+            }
+        } catch (RuntimeException ignored) {
+            // The lock may already have been released during teardown.
         }
     }
 

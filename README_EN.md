@@ -17,7 +17,7 @@ A fully offline Android shortcut utility with no ads, analytics, licensing check
 - Coexists with the system lift-to-wake option (ColorOS, MIUI/HyperOS, EMUI/HarmonyOS, OriginOS, etc.): shake lights the screen when the system does not, and if the system wakes and then quickly sleeps the screen while the phone is moving, the app lights it again (at most twice per episode) and holds it until the normal auto-off time. The persistent notification shows whether the most recent screen-on came from Key Assistant or from the system (lift to wake).
 - Pocket-safe shake: while the proximity sensor is covered (pocket/bag), shake movement is ignored so walking no longer wakes the screen, without lowering sensitivity.
 - Volume-up wake while the screen is off, with volume down left as the normal system volume; it can coexist with shake, and at least one wake method stays enabled.
-- Opt-in incoming-call screen wake with a short wake lock; during calls volume keys keep their native behavior.
+- Opt-in incoming-call screen wake that holds the display on for the whole ring, even when the screen was already on and the system would otherwise sleep it; the lock is released when the call is answered, rejected, or missed. During calls volume keys keep their native behavior.
 - Four persistent-notification shortcuts: screen off, power menu, volume up, and volume down.
 - Optional Bluetooth auto-start: when headphones, a speaker or a car stereo connects, the chosen app is opened (Tomato Music by default); if the chosen app is a music player, playback starts or resumes automatically.
 - Environment check checklist for accessibility, notifications, battery optimization, and autostart, with one-tap fixes.
