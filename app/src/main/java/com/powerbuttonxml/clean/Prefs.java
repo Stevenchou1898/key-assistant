@@ -186,4 +186,73 @@ public final class Prefs {
     public static void setWatchdogLastAlert(Context context, long value) {
         get(context).edit().putLong("watchdog_last_alert", value).apply();
     }
+
+    /** Anchor and best result of the battery-capacity test. */
+    public static int batteryAnchorCounter(Context context) {
+        return get(context).getInt("battery_anchor_counter", 0);
+    }
+
+    public static int batteryAnchorLevel(Context context) {
+        return get(context).getInt("battery_anchor_level", 0);
+    }
+
+    public static long batteryAnchorAt(Context context) {
+        return get(context).getLong("battery_anchor_at", 0L);
+    }
+
+    public static void setBatteryAnchor(Context context, int counterUah, int level,
+            long elapsedRealtime) {
+        get(context).edit()
+                .putInt("battery_anchor_counter", counterUah)
+                .putInt("battery_anchor_level", level)
+                .putLong("battery_anchor_at", elapsedRealtime)
+                .apply();
+    }
+
+    public static int batteryBestMah(Context context) {
+        return get(context).getInt("battery_best_mah", 0);
+    }
+
+    public static int batteryBestSpan(Context context) {
+        return get(context).getInt("battery_best_span", 0);
+    }
+
+    public static long batteryBestAt(Context context) {
+        return get(context).getLong("battery_best_at", 0L);
+    }
+
+    public static void setBatteryBest(Context context, int mah, int spanPercent, long at) {
+        get(context).edit()
+                .putInt("battery_best_mah", mah)
+                .putInt("battery_best_span", spanPercent)
+                .putLong("battery_best_at", at)
+                .apply();
+    }
+
+    public static void clearBatteryBest(Context context) {
+        get(context).edit()
+                .remove("battery_best_mah")
+                .remove("battery_best_span")
+                .remove("battery_best_at")
+                .apply();
+    }
+
+    public static void resetBatteryMeasurement(Context context) {
+        get(context).edit()
+                .remove("battery_anchor_counter")
+                .remove("battery_anchor_level")
+                .remove("battery_anchor_at")
+                .remove("battery_best_mah")
+                .remove("battery_best_span")
+                .remove("battery_best_at")
+                .apply();
+    }
+
+    public static int batteryDesignMah(Context context) {
+        return get(context).getInt("battery_design_mah", 0);
+    }
+
+    public static void setBatteryDesignMah(Context context, int value) {
+        get(context).edit().putInt("battery_design_mah", value).apply();
+    }
 }

@@ -4,7 +4,7 @@
 [![Android](https://img.shields.io/badge/Android-7.0%2B-brightgreen.svg)](https://www.android.com/)
 [![Release](https://img.shields.io/github/v/release/Stevenchou1898/key-assistant.svg)](https://github.com/Stevenchou1898/key-assistant/releases)
 
-A fully offline Android shortcut utility with no ads, analytics, licensing checks, trial limits, or internet permission.
+A fully offline Android shortcut utility with no ads, analytics, licensing checks, trial limits, or internet permission. It also measures real battery capacity from the fuel gauge and compares it with the system design capacity.
 
 [中文说明](README.md) · [Download APK](https://github.com/Stevenchou1898/key-assistant/releases/latest) · [Usage examples](docs/usage-examples.md)
 
@@ -20,6 +20,7 @@ A fully offline Android shortcut utility with no ads, analytics, licensing check
 - Opt-in incoming-call screen wake that holds the display on for the whole ring, even when the screen was already on and the system would otherwise sleep it; the lock is released when the call is answered, rejected, or missed. During calls volume keys keep their native behavior.
 - Four persistent-notification shortcuts: screen off, power menu, volume up, and volume down.
 - Optional Bluetooth auto-start: when headphones, a speaker or a car stereo connects, the chosen app is opened (Tomato Music by default); if the chosen app is a music player, playback starts or resumes automatically.
+- Battery capacity test: computes capacity from the fuel-gauge charge counter, not from the battery percentage, and compares it with the system design capacity to show health. It switches to a span measurement after 5% charge change and reads the full capacity directly at 99–100%; a reboot or counter reset starts a new test.
 - Environment check checklist for accessibility, notifications, battery optimization, and autostart, with one-tap fixes.
 - One-tap battery-optimization exemption, with a safe fallback to the exemption list or app details.
 - Service health watchdog: if the accessibility service is disabled or stopped, the persistent notification turns into a warning that links directly to re-enable it. A separate fallback alert is posted only when no persistent notification exists.

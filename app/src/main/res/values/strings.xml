@@ -81,6 +81,26 @@
     <string name="bluetooth_target_app">Target app</string>
     <string name="bluetooth_target_dialog_title">Choose an app to open on Bluetooth connect</string>
     <string name="back">‹ Back</string>
+    <string name="battery_section">Battery capacity test</string>
+    <string name="battery_capacity_title">Measured capacity</string>
+    <string name="battery_capacity_detail">Calculated from the fuel-gauge charge counter, not by treating the battery percentage as capacity.</string>
+    <string name="battery_design_label">Design capacity</string>
+    <string name="battery_measured_label">Measured capacity</string>
+    <string name="battery_health_label">Battery health</string>
+    <string name="battery_design_format">%1$d mAh (system)</string>
+    <string name="battery_design_unknown">Not exposed by this system</string>
+    <string name="battery_measured_format">%1$d mAh</string>
+    <string name="battery_measured_estimate_format">About %1$d mAh</string>
+    <string name="battery_health_format">%1$d%%</string>
+    <string name="battery_span_start">Sampling started at %1$d%%. Let the charge change at least 10%% for a reliable result; 20%% is better.</string>
+    <string name="battery_span_progress">Charge changed %1$d%%. At least 10%% is recommended.</string>
+    <string name="battery_span_reliable">Charge changed %1$d%%; this is a measured value.</string>
+    <string name="battery_full_charge">Read at full charge: the charge counter equals the full capacity.</string>
+    <string name="battery_method_note">Instant value = counter ÷ level. Span value = counter change ÷ level change. Rebooting or a counter reset starts a new test.</string>
+    <string name="battery_restart">Restart test</string>
+    <string name="battery_restarted">Battery test restarted from the current charge.</string>
+    <string name="battery_unsupported">This phone does not expose a charge counter, so capacity cannot be measured.</string>
+    <string name="battery_updated_format">Updated %1$s</string>
     <string name="reliability">Reliability</string>
     <string name="environment_check">Environment check</string>
     <string name="environment_summary_format">%1$d/%2$d ready</string>
@@ -128,5 +148,5 @@
     <string name="done">Done</string>
     <string name="about">About</string>
     <string name="about_body">Key Assistant is a focused tool for common system shortcuts. Map volume up or down to turn off the screen or open the power menu, or use the buttons in its persistent notification for quick access.\n\nIt offers six shake-to-wake sensitivity levels plus pocket-safe proximity gating, volume-up wake while the screen is off, and opt-in incoming-call screen wake. Optional battery-optimization exemption and an enhanced mode improve background stability.\n\nThe app works entirely offline. It contains no ads, analytics, license checks, or usage-time limits. It reads only key, sensor and call-state events, never screen content, and does not collect or upload personal data.</string>
-    <string name="version">Version 1.3.6</string>
+    <string name="version">Version 1.3.7</string>
 </resources>

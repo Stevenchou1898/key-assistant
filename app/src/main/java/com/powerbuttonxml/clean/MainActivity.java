@@ -3,14 +3,17 @@ package com.powerbuttonxml.clean;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.format.DateFormat;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -27,6 +30,7 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +48,13 @@ public class MainActivity extends Activity {
     private Switch volumeUpWakeSwitch;
     private Switch bluetoothAutoPlaySwitch;
     private TextView bluetoothTargetLabel;
+    private TextView batteryDesignValue;
+    private TextView batteryMeasuredValue;
+    private TextView batteryHealthValue;
+    private TextView batterySpanText;
+    private TextView batteryUpdatedText;
+    private BroadcastReceiver batteryReceiver;
+    private boolean batteryReceiverRegistered;
     // Prevents the programmatic re-check of a switch from writing the preference
     // or showing the "keep one wake method" toast again.
     private boolean syncingWakeToggles;
@@ -124,6 +135,8 @@ public class MainActivity extends Activity {
         content.addView(gestureCard());
         content.addView(Ui.sectionTitle(this, getString(R.string.wake_settings)));
         content.addView(wakeCard());
+        content.addView(Ui.sectionTitle(this, getString(R.string.battery_section)));
+        content.addView(batteryCard());
         content.addView(Ui.sectionTitle(this, getString(R.string.quick_actions)));
         content.addView(quickActionCard());
         content.addView(Ui.sectionTitle(this, getString(R.string.bluetooth_auto_play_section)));
@@ -345,6 +358,136 @@ public class MainActivity extends Activity {
         hint.setPadding(0, 0, 0, dp(4));
         card.addView(hint);
         return card;
+    }
+
+    private LinearLayout batteryCard() {
+        LinearLayout card = Ui.card(this);
+        card.addView(Ui.text(this, getString(R.string.battery_capacity_title), 18,
+                R.color.text_primary, true));
+        TextView detail = Ui.text(this, getString(R.string.battery_capacity_detail), 13,
+                R.color.text_secondary, false);
+        detail.setPadding(0, dp(6), 0, dp(12));
+        card.addView(detail);
+
+        batteryDesignValue = batteryMetric(card, R.string.battery_design_label);
+        batteryMeasuredValue = batteryMetric(card, R.string.battery_measured_label);
+        batteryMeasuredValue.setTextColor(getColor(R.color.accent));
+        batteryHealthValue = batteryMetric(card, R.string.battery_health_label);
+
+        batterySpanText = Ui.text(this, "", 13, R.color.text_secondary, false);
+        batterySpanText.setPadding(0, dp(10), 0, 0);
+        card.addView(batterySpanText);
+
+        batteryUpdatedText = Ui.text(this, "", 12, R.color.text_secondary, false);
+        batteryUpdatedText.setPadding(0, dp(4), 0, dp(8));
+        card.addView(batteryUpdatedText);
+
+        Button restart = new Button(this);
+        restart.setText(R.string.battery_restart);
+        restart.setAllCaps(false);
+        restart.setBackgroundResource(R.drawable.bg_button);
+        restart.setTextColor(getColor(R.color.accent));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(44));
+        params.topMargin = dp(4);
+        restart.setLayoutParams(params);
+        restart.setOnClickListener(v -> {
+            Prefs.resetBatteryMeasurement(this);
+            refreshBatteryCard();
+            Toast.makeText(this, R.string.battery_restarted, Toast.LENGTH_SHORT).show();
+        });
+        card.addView(restart);
+
+        TextView method = Ui.text(this, getString(R.string.battery_method_note), 12,
+                R.color.text_secondary, false);
+        method.setPadding(0, dp(10), 0, 0);
+        card.addView(method);
+
+        refreshBatteryCard();
+        return card;
+    }
+
+    private TextView batteryMetric(LinearLayout card, int labelRes) {
+        LinearLayout row = Ui.horizontal(this);
+        row.setPadding(0, dp(5), 0, dp(5));
+        TextView label = Ui.text(this, getString(labelRes), 14,
+                R.color.text_secondary, false);
+        label.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(label);
+        TextView value = Ui.text(this, "—", 15, R.color.text_primary, true);
+        row.addView(value);
+        card.addView(row);
+        return value;
+    }
+
+    private void refreshBatteryCard() {
+        if (batteryMeasuredValue == null) {
+            return;
+        }
+        BatteryCapacity.Measurement m = BatteryCapacity.sample(this);
+        if (!m.supported) {
+            batteryDesignValue.setText(R.string.battery_design_unknown);
+            batteryMeasuredValue.setText(R.string.battery_design_unknown);
+            batteryHealthValue.setText("—");
+            batterySpanText.setText(R.string.battery_unsupported);
+            batteryUpdatedText.setText("");
+            return;
+        }
+        batteryDesignValue.setText(m.designMah > 0
+                ? getString(R.string.battery_design_format, m.designMah)
+                : getString(R.string.battery_design_unknown));
+        batteryMeasuredValue.setText(m.reliable
+                ? getString(R.string.battery_measured_format, m.measuredMah)
+                : getString(R.string.battery_measured_estimate_format, m.measuredMah));
+        batteryHealthValue.setText(m.designMah > 0 && m.healthPercent > 0
+                ? getString(R.string.battery_health_format, m.healthPercent)
+                : "—");
+        batteryHealthValue.setTextColor(getColor(
+                m.healthPercent >= 80 ? R.color.accent : R.color.warning));
+        if (m.fullCharge) {
+            batterySpanText.setText(R.string.battery_full_charge);
+        } else if (m.spanPercent <= 0) {
+            batterySpanText.setText(getString(R.string.battery_span_start, m.level));
+        } else if (m.spanPercent < 10) {
+            batterySpanText.setText(getString(R.string.battery_span_progress, m.spanPercent));
+        } else {
+            batterySpanText.setText(getString(R.string.battery_span_reliable, m.spanPercent));
+        }
+        String time = DateFormat.getTimeFormat(this).format(new Date(m.sampledAt));
+        batteryUpdatedText.setText(getString(R.string.battery_updated_format, time));
+    }
+
+    private void registerBatteryReceiver() {
+        if (batteryReceiverRegistered) {
+            return;
+        }
+        batteryReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                refreshBatteryCard();
+            }
+        };
+        IntentFilter filter = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(batteryReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(batteryReceiver, filter);
+        }
+        batteryReceiverRegistered = true;
+    }
+
+    private void unregisterBatteryReceiver() {
+        if (!batteryReceiverRegistered) {
+            return;
+        }
+        try {
+            unregisterReceiver(batteryReceiver);
+        } catch (RuntimeException ignored) {
+            // The activity may already have lost its receiver registration.
+        }
+        batteryReceiverRegistered = false;
+        batteryReceiver = null;
     }
 
     private static int doubleActionIndex(int value) {
@@ -720,6 +863,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        registerBatteryReceiver();
+        refreshBatteryCard();
         // The permission can be revoked in system settings while the app is in
         // the background; keep the switch and stored state truthful.
         if (Prefs.wakeOnCall(this) && !SystemUtils.hasReadPhoneState(this)) {
@@ -751,6 +896,12 @@ public class MainActivity extends Activity {
         }
         ServiceWatchdog.clearAlert(this);
         updateStatus();
+    }
+
+    @Override
+    protected void onPause() {
+        unregisterBatteryReceiver();
+        super.onPause();
     }
 
     private void updateStatus() {

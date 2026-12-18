@@ -81,6 +81,26 @@
     <string name="bluetooth_target_app">目标应用</string>
     <string name="bluetooth_target_dialog_title">选择连接蓝牙后打开的应用</string>
     <string name="back">‹ 返回</string>
+    <string name="battery_section">电池容量实测</string>
+    <string name="battery_capacity_title">实测容量</string>
+    <string name="battery_capacity_detail">用库仑计电荷量计算容量，不是把电量百分比当成容量。</string>
+    <string name="battery_design_label">设计容量</string>
+    <string name="battery_measured_label">实测容量</string>
+    <string name="battery_health_label">电池健康度</string>
+    <string name="battery_design_format">%1$d mAh（系统）</string>
+    <string name="battery_design_unknown">系统未提供</string>
+    <string name="battery_measured_format">%1$d mAh</string>
+    <string name="battery_measured_estimate_format">约 %1$d mAh</string>
+    <string name="battery_health_format">%1$d%%</string>
+    <string name="battery_span_start">已从 %1$d%% 开始记录。电量再变化至少 10%% 结果才较准，变化 20%% 更准。</string>
+    <string name="battery_span_progress">电量已变化 %1$d%%，建议至少变化 10%%。</string>
+    <string name="battery_span_reliable">电量已变化 %1$d%%，这是实测值。</string>
+    <string name="battery_full_charge">满电读数：此时库仑计电荷量就是满电容量。</string>
+    <string name="battery_method_note">即时值 = 电荷量 ÷ 当前电量；跨度值 = 电荷变化 ÷ 电量变化。重启或库仑计重置会重新开始测量。</string>
+    <string name="battery_restart">重新开始测量</string>
+    <string name="battery_restarted">已从当前电量重新开始测量。</string>
+    <string name="battery_unsupported">这台手机没有提供库仑计电荷量，无法实测容量。</string>
+    <string name="battery_updated_format">更新于 %1$s</string>
     <string name="reliability">可靠性设置</string>
     <string name="environment_check">环境检测</string>
     <string name="environment_summary_format">%1$d/%2$d 项就绪</string>
@@ -128,5 +148,5 @@
     <string name="done">完成</string>
     <string name="about">应用介绍</string>
     <string name="about_body">按键助手是一款专注于系统快捷操作的工具。你可以把音量加、音量减分别映射为熄屏或打开电源菜单，也可以使用常驻通知中的按钮快速完成这些操作。\n\n亮屏方式支持多档灵敏度摇一摇（带口袋防误亮）和熄屏时的音量上加键亮屏，两种方式可同时开启，并至少保留一种；还可选择开启来电自动亮屏。另有电池优化豁免和增强模式用于提升后台稳定性。\n\n应用完全离线运行，不包含广告、统计追踪、许可证验证或使用时长限制；只读取按键、传感器和通话状态事件，不读取屏幕内容，不收集或上传个人数据。</string>
-    <string name="version">版本 1.3.6</string>
+    <string name="version">版本 1.3.7</string>
 </resources>
