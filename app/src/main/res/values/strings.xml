@@ -87,18 +87,20 @@
     <string name="battery_design_label">Design capacity</string>
     <string name="battery_measured_label">Measured capacity</string>
     <string name="battery_health_label">Battery health</string>
+    <string name="battery_health_pending">After full charge</string>
     <string name="battery_design_format">%1$d mAh (system)</string>
     <string name="battery_design_unknown">Not exposed by this system</string>
     <string name="battery_measured_format">%1$d mAh</string>
     <string name="battery_measured_estimate_format">About %1$d mAh</string>
+    <string name="battery_measuring">Measuring (updates after a 10% change)</string>
     <string name="battery_health_format">%1$d%%</string>
     <string name="battery_span_start">Sampling started at %1$d%%. Let the charge change at least 10%% for a reliable result; 20%% is better.</string>
     <string name="battery_span_progress">Charge changed %1$d%%. At least 10%% is recommended.</string>
     <string name="battery_span_reliable">Charge changed %1$d%%; this is a measured value.</string>
     <string name="battery_full_charge">Read at full charge: the charge counter equals the full capacity.</string>
-    <string name="battery_method_note">Instant value = counter ÷ level. Span value = counter change ÷ level change. Rebooting or a counter reset starts a new test.</string>
+    <string name="battery_method_note">Instant value = counter ÷ level. Span value = counter change ÷ level change. Health = measured capacity at full charge ÷ design capacity, updated once the phone is charged to about 100%. Rebooting or a counter reset starts a new test.</string>
     <string name="battery_restart">Restart test</string>
-    <string name="battery_restarted">Battery test restarted from the current charge.</string>
+    <string name="battery_restarted">Current charge recorded. The measured capacity updates once the level changes by 10%; battery health updates after a full charge.</string>
     <string name="battery_unsupported">This phone does not expose a charge counter, so capacity cannot be measured.</string>
     <string name="battery_updated_format">Updated %1$s</string>
     <string name="reliability">Reliability</string>
@@ -113,6 +115,9 @@
     <string name="check_battery_title">Battery optimization</string>
     <string name="check_battery_ok">Ignored — better background reliability</string>
     <string name="check_battery_missing">Not ignored — the system may limit background work</string>
+    <string name="check_power_saver_title">Power saving mode</string>
+    <string name="check_power_saver_ok">Off — lift-to-wake and shake work normally</string>
+    <string name="check_power_saver_missing">On — the system may pause lift-to-wake and background waking; tap to turn it off</string>
     <string name="check_autostart_title">Background autostart</string>
     <string name="check_autostart_ok">Confirmed; check again if your system settings were reset</string>
     <string name="check_autostart_manual">Some vendors require allowing autostart for stable background use</string>
@@ -137,6 +142,8 @@
     <string name="notification_text">Open the notification for quick actions</string>
     <string name="notification_title_accessibility_off">Key Assistant · Accessibility is off</string>
     <string name="notification_text_accessibility_off">Volume keys are unavailable; shake-to-wake still works. Tap to re-enable.</string>
+    <string name="notification_title_power_saver">Battery saver is on</string>
+    <string name="notification_text_power_saver">Battery saver is on. It suspends the system lift-to-wake and can stop background wake services. Turn it off or charge the phone to restore reliable waking. Tap to open battery settings.</string>
     <string name="notification_wake_source_app">Last wake: Key Assistant</string>
     <string name="notification_wake_source_system">Last wake: system (lift to wake)</string>
     <string name="notification_channel">Persistent service</string>
@@ -148,5 +155,5 @@
     <string name="done">Done</string>
     <string name="about">About</string>
     <string name="about_body">Key Assistant is a focused tool for common system shortcuts. Map volume up or down to turn off the screen or open the power menu, or use the buttons in its persistent notification for quick access.\n\nIt offers six shake-to-wake sensitivity levels plus pocket-safe proximity gating, volume-up wake while the screen is off, and opt-in incoming-call screen wake. Optional battery-optimization exemption and an enhanced mode improve background stability.\n\nThe app works entirely offline. It contains no ads, analytics, license checks, or usage-time limits. It reads only key, sensor and call-state events, never screen content, and does not collect or upload personal data.</string>
-    <string name="version">Version 1.3.7</string>
+    <string name="version">Version 1.3.8</string>
 </resources>

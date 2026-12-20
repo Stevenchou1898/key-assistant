@@ -13,7 +13,7 @@ A fully offline Android shortcut utility with no ads, analytics, licensing check
 - Map volume up and volume down independently to screen-off, power menu, or normal volume behavior.
 - Double-tap volume up to toggle the flashlight and volume down to open the camera by default, triggered within 0.35 s; both can be changed or disabled.
 - Visible system volume panel and key-press sound for volume shortcuts.
-- Six shake-to-wake sensitivity levels, with optional screen-on listening. Shake runs in a standalone foreground service, so it keeps working even if the system turns accessibility off.
+- Six shake-to-wake sensitivity levels, with optional screen-on listening. Shake runs in a standalone foreground service, so it keeps working even if the system turns accessibility off. While the screen is off it also arms the hardware significant-motion trigger, so a shake wakes the CPU even after battery saver has released the wake lock and the CPU is asleep; a wake-lock guard re-acquires a released lock every 60 seconds, and the watchdog restarts the shake service if it is killed.
 - Coexists with the system lift-to-wake option (ColorOS, MIUI/HyperOS, EMUI/HarmonyOS, OriginOS, etc.): shake lights the screen when the system does not, and if the system wakes and then quickly sleeps the screen while the phone is moving, the app lights it again (at most twice per episode) and holds it until the normal auto-off time. The persistent notification shows whether the most recent screen-on came from Key Assistant or from the system (lift to wake).
 - Pocket-safe shake: while the proximity sensor is covered (pocket/bag), shake movement is ignored so walking no longer wakes the screen, without lowering sensitivity.
 - Volume-up wake while the screen is off, with volume down left as the normal system volume; it can coexist with shake, and at least one wake method stays enabled.
@@ -21,7 +21,8 @@ A fully offline Android shortcut utility with no ads, analytics, licensing check
 - Four persistent-notification shortcuts: screen off, power menu, volume up, and volume down.
 - Optional Bluetooth auto-start: when headphones, a speaker or a car stereo connects, the chosen app is opened (Tomato Music by default); if the chosen app is a music player, playback starts or resumes automatically.
 - Battery capacity test: computes capacity from the fuel-gauge charge counter, not from the battery percentage, and compares it with the system design capacity to show health. It switches to a span measurement after 5% charge change and reads the full capacity directly at 99–100%; a reboot or counter reset starts a new test.
-- Environment check checklist for accessibility, notifications, battery optimization, and autostart, with one-tap fixes.
+- Battery saver notice: saving mode suspends the system lift-to-wake and can restrict background waking; the persistent notification and the environment check both point this out and link to the battery settings.
+- Environment check checklist for accessibility, notifications, battery optimization, power saving, and autostart (five checks), with one-tap fixes.
 - One-tap battery-optimization exemption, with a safe fallback to the exemption list or app details.
 - Service health watchdog: if the accessibility service is disabled or stopped, the persistent notification turns into a warning that links directly to re-enable it. A separate fallback alert is posted only when no persistent notification exists.
 - Service restoration after boot only when the user has already enabled accessibility.

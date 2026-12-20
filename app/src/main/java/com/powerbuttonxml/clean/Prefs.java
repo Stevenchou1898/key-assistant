@@ -237,6 +237,15 @@ public final class Prefs {
                 .apply();
     }
 
+    /** Measured charge-counter capacity at the last full charge. */
+    public static int batteryFullMah(Context context) {
+        return get(context).getInt("battery_full_mah", 0);
+    }
+
+    public static void setBatteryFullMah(Context context, int value) {
+        get(context).edit().putInt("battery_full_mah", value).apply();
+    }
+
     public static void resetBatteryMeasurement(Context context) {
         get(context).edit()
                 .remove("battery_anchor_counter")

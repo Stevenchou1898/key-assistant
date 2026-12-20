@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.widget.RemoteViews;
 
@@ -28,6 +29,7 @@ final class ServiceNotification {
     static final int STATE_NORMAL = 0;
     static final int STATE_ACCESSIBILITY_DISABLED = 1;
     static final int STATE_SERVICE_STOPPED = 2;
+    static final int STATE_POWER_SAVER = 3;
 
     // Process-local watchdog state. The accessibility-disabled case is derived
     // from Settings on every build, so only the "enabled but not bound" state
@@ -78,10 +80,21 @@ final class ServiceNotification {
         int state = issueState;
         if (!SystemUtils.isAccessibilityEnabled(context)) {
             state = STATE_ACCESSIBILITY_DISABLED;
+        } else if (state == STATE_NORMAL && Prefs.shakeLevel(context) > 0) {
+            PowerManager pm = (PowerManager) context.getSystemService(
+                    Context.POWER_SERVICE);
+            if (pm != null && pm.isPowerSaveMode()) {
+                // Power saving suspends lift-to-wake and force-releases the
+                // partial wake lock, so shake stops until charging or the mode
+                // is turned off.
+                state = STATE_POWER_SAVER;
+            }
         }
         Intent contentTarget;
         if (state == STATE_NORMAL) {
             contentTarget = new Intent(context, MainActivity.class);
+        } else if (state == STATE_POWER_SAVER) {
+            contentTarget = new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS);
         } else {
             // The warning is actionable: tapping the notification opens the
             // accessibility page where the user can restore the service.
@@ -126,6 +139,9 @@ final class ServiceNotification {
         } else if (state == STATE_SERVICE_STOPPED) {
             titleRes = R.string.watchdog_stopped_title;
             textRes = R.string.watchdog_stopped_text;
+        } else if (state == STATE_POWER_SAVER) {
+            titleRes = R.string.notification_title_power_saver;
+            textRes = R.string.notification_text_power_saver;
         }
 
         return builder

@@ -50,6 +50,12 @@ public class ServiceWatchdog extends BroadcastReceiver {
         }
         try {
             ensureChannel(context);
+            // ColorOS power saving can kill the foreground shake service even
+            // while its notification is ongoing. Restart it on every health
+            // check; the service itself is a no-op when already running.
+            if (Prefs.shakeLevel(context) > 0 && !ShakeWakeService.isRunning()) {
+                ShakeWakeService.start(context);
+            }
             boolean enabled = SystemUtils.isAccessibilityEnabled(context);
             if (!enabled) {
                 cancelRecheck(context);

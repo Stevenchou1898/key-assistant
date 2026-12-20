@@ -437,14 +437,22 @@ public class MainActivity extends Activity {
         batteryDesignValue.setText(m.designMah > 0
                 ? getString(R.string.battery_design_format, m.designMah)
                 : getString(R.string.battery_design_unknown));
-        batteryMeasuredValue.setText(m.reliable
-                ? getString(R.string.battery_measured_format, m.measuredMah)
-                : getString(R.string.battery_measured_estimate_format, m.measuredMah));
-        batteryHealthValue.setText(m.designMah > 0 && m.healthPercent > 0
-                ? getString(R.string.battery_health_format, m.healthPercent)
-                : "—");
-        batteryHealthValue.setTextColor(getColor(
-                m.healthPercent >= 80 ? R.color.accent : R.color.warning));
+        batteryMeasuredValue.setText(m.measuredMah > 0
+                ? (m.reliable
+                        ? getString(R.string.battery_measured_format, m.measuredMah)
+                        : getString(R.string.battery_measured_estimate_format, m.measuredMah))
+                : getString(R.string.battery_measuring));
+        boolean healthKnown = m.designMah > 0 && m.healthPercent > 0;
+        if (healthKnown) {
+            batteryHealthValue.setText(
+                    getString(R.string.battery_health_format, m.healthPercent));
+        } else {
+            batteryHealthValue.setText(m.designMah > 0
+                    ? getString(R.string.battery_health_pending) : "—");
+        }
+        batteryHealthValue.setTextColor(getColor(healthKnown
+                ? (m.healthPercent >= 80 ? R.color.accent : R.color.warning)
+                : R.color.text_secondary));
         if (m.fullCharge) {
             batterySpanText.setText(R.string.battery_full_charge);
         } else if (m.spanPercent <= 0) {
@@ -699,10 +707,10 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * Four checks the app cannot perform for the user. Accessibility, the
-     * notification permission and the battery exemption are read from the
-     * system; the vendor autostart page exposes no readable state, so tapping
-     * that row records that the user has visited it.
+     * Five checks the app cannot perform for the user. Accessibility, the
+     * notification permission, the battery exemption and power saver are read
+     * from the system; the vendor autostart page exposes no readable state, so
+     * tapping that row records that the user has visited it.
      */
     private LinearLayout environmentCard() {
         LinearLayout card = Ui.card(this);
@@ -723,6 +731,8 @@ public class MainActivity extends Activity {
                 this::fixNotification));
         card.addView(environmentRow("env_battery", R.string.check_battery_title,
                 () -> SystemUtils.requestBatteryOptimizationExemption(this)));
+        card.addView(environmentRow("env_saver", R.string.check_power_saver_title,
+                () -> SystemUtils.openBatterySaverSettings(this)));
         card.addView(environmentRow("env_autostart", R.string.check_autostart_title, () -> {
             Prefs.setAutoStartConfirmed(this, true);
             SystemUtils.openAutoStartSettings(this);
@@ -764,6 +774,7 @@ public class MainActivity extends Activity {
         boolean notification = SystemUtils.isNotificationEnabled(this);
         boolean battery = SystemUtils.isBatteryOptimizationIgnored(this);
         boolean autostart = Prefs.autoStartConfirmed(this);
+        boolean saver = SystemUtils.isPowerSaveMode(this);
 
         View root = findViewById(android.R.id.content);
         updateEnvRow(root, "env_access", accessibility,
@@ -774,17 +785,20 @@ public class MainActivity extends Activity {
                         : R.string.check_notification_missing);
         updateEnvRow(root, "env_battery", battery,
                 battery ? R.string.check_battery_ok : R.string.check_battery_missing);
+        updateEnvRow(root, "env_saver", !saver,
+                saver ? R.string.check_power_saver_missing
+                        : R.string.check_power_saver_ok);
         updateEnvRow(root, "env_autostart", autostart,
                 autostart ? R.string.check_autostart_ok : R.string.check_autostart_manual);
 
         int ready = (accessibility ? 1 : 0) + (notification ? 1 : 0)
-                + (battery ? 1 : 0) + (autostart ? 1 : 0);
+                + (battery ? 1 : 0) + (saver ? 0 : 1) + (autostart ? 1 : 0);
         View summary = root.findViewWithTag("env_summary");
         if (summary instanceof TextView) {
             ((TextView) summary).setText(
-                    getString(R.string.environment_summary_format, ready, 4));
+                    getString(R.string.environment_summary_format, ready, 5));
             ((TextView) summary).setTextColor(
-                    getColor(ready == 4 ? R.color.accent : R.color.warning));
+                    getColor(ready == 5 ? R.color.accent : R.color.warning));
         }
     }
 

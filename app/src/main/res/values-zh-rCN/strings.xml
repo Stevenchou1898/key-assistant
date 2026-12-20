@@ -87,18 +87,20 @@
     <string name="battery_design_label">设计容量</string>
     <string name="battery_measured_label">实测容量</string>
     <string name="battery_health_label">电池健康度</string>
+    <string name="battery_health_pending">待充满</string>
     <string name="battery_design_format">%1$d mAh（系统）</string>
     <string name="battery_design_unknown">系统未提供</string>
     <string name="battery_measured_format">%1$d mAh</string>
     <string name="battery_measured_estimate_format">约 %1$d mAh</string>
+    <string name="battery_measuring">测量中（电量变化 10% 后更新）</string>
     <string name="battery_health_format">%1$d%%</string>
     <string name="battery_span_start">已从 %1$d%% 开始记录。电量再变化至少 10%% 结果才较准，变化 20%% 更准。</string>
     <string name="battery_span_progress">电量已变化 %1$d%%，建议至少变化 10%%。</string>
     <string name="battery_span_reliable">电量已变化 %1$d%%，这是实测值。</string>
     <string name="battery_full_charge">满电读数：此时库仑计电荷量就是满电容量。</string>
-    <string name="battery_method_note">即时值 = 电荷量 ÷ 当前电量；跨度值 = 电荷变化 ÷ 电量变化。重启或库仑计重置会重新开始测量。</string>
+    <string name="battery_method_note">即时值 = 电荷量 ÷ 当前电量；跨度值 = 电荷变化 ÷ 电量变化。健康度 = 充满时实测最大容量 ÷ 设计容量，充到约 100% 后更新。重启或库仑计重置会重新开始测量。</string>
     <string name="battery_restart">重新开始测量</string>
-    <string name="battery_restarted">已从当前电量重新开始测量。</string>
+    <string name="battery_restarted">已记录当前电量。电量变化达到 10% 后实测容量会更新；健康度在充满后更新。</string>
     <string name="battery_unsupported">这台手机没有提供库仑计电荷量，无法实测容量。</string>
     <string name="battery_updated_format">更新于 %1$s</string>
     <string name="reliability">可靠性设置</string>
@@ -113,6 +115,9 @@
     <string name="check_battery_title">忽略电池优化</string>
     <string name="check_battery_ok">已忽略，后台运行更稳定</string>
     <string name="check_battery_missing">未忽略，系统可能限制后台</string>
+    <string name="check_power_saver_title">系统省电模式</string>
+    <string name="check_power_saver_ok">未开启，抬起亮屏和摇一摇正常</string>
+    <string name="check_power_saver_missing">已开启，系统可能暂停抬起亮屏和后台亮屏；点击关闭</string>
     <string name="check_autostart_title">后台自启动</string>
     <string name="check_autostart_ok">已确认前往系统设置；若系统被重置请重新检查</string>
     <string name="check_autostart_manual">部分机型需允许自启动，重启后才保持稳定</string>
@@ -137,6 +142,8 @@
     <string name="notification_text">下拉通知即可使用快捷操作</string>
     <string name="notification_title_accessibility_off">按键助手 · 无障碍服务已关闭</string>
     <string name="notification_text_accessibility_off">音量键暂不可用，摇一摇仍可亮屏；点击重新开启</string>
+    <string name="notification_title_power_saver">系统省电模式已开启</string>
+    <string name="notification_text_power_saver">省电模式已开启：系统会暂停抬起亮屏，并可能停止后台唤醒服务。请关闭省电模式或充电以恢复稳定亮屏。点击打开电池设置。</string>
     <string name="notification_wake_source_app">最近亮屏：按键助手</string>
     <string name="notification_wake_source_system">最近亮屏：系统（拿起手机亮屏）</string>
     <string name="notification_channel">常驻服务</string>
@@ -148,5 +155,5 @@
     <string name="done">完成</string>
     <string name="about">应用介绍</string>
     <string name="about_body">按键助手是一款专注于系统快捷操作的工具。你可以把音量加、音量减分别映射为熄屏或打开电源菜单，也可以使用常驻通知中的按钮快速完成这些操作。\n\n亮屏方式支持多档灵敏度摇一摇（带口袋防误亮）和熄屏时的音量上加键亮屏，两种方式可同时开启，并至少保留一种；还可选择开启来电自动亮屏。另有电池优化豁免和增强模式用于提升后台稳定性。\n\n应用完全离线运行，不包含广告、统计追踪、许可证验证或使用时长限制；只读取按键、传感器和通话状态事件，不读取屏幕内容，不收集或上传个人数据。</string>
-    <string name="version">版本 1.3.7</string>
+    <string name="version">版本 1.3.8</string>
 </resources>

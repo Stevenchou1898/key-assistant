@@ -10,12 +10,15 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.hardware.TriggerEvent;
+import android.hardware.TriggerEventListener;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.util.Log;
 
 /**
  * Standalone foreground shake-to-wake service.
@@ -33,33 +36,62 @@ import android.os.SystemClock;
  * the screen is lit again (at most twice per episode) and held for the normal
  * display timeout.
  */
-public class ShakeWakeService extends Service implements SensorEventListener {
+public class ShakeWakeService extends Service
+        implements SensorEventListener {
+    private static final String TAG = "PowerButtonClean";
     private static final long SHAKE_COOLDOWN_MS = 500L;
     private static final long PROXIMITY_UNKNOWN_GRACE_MS = 1_500L;
     private static final long PROXIMITY_STALE_NS = 2_000_000_000L;
+    // A proximity sensor can emit a transient "near" sample right after it is
+    // registered (the IR emitter is still settling). Near must persist this
+    // long before it is allowed to gate a shake.
+    private static final long PROXIMITY_NEAR_SETTLE_MS = 250L;
+    private static final long PROXIMITY_GATE_LOG_MS = 10_000L;
     private static final long SCREEN_ON_GUARD_MS = 3_000L;
     private static final long QUICK_OFF_WINDOW_MS = 3_000L;
     private static final long MOTION_WINDOW_MS = 2_000L;
     private static final float MOTION_DEVIATION = 0.6f;
     private static final long QUICK_REWAKE_COOLDOWN_MS = 1_000L;
     private static final int MAX_QUICK_REWAKES = 2;
+    // ColorOS force-releases a long-held partial wake lock in power saving.
+    // The wake lock is checked on this interval so a release while the CPU is
+    // still running does not leave the sensor without a CPU until the next
+    // screen event.
+    private static final long WAKE_LOCK_GUARD_MS = 60_000L;
+    // A significant-motion trigger only confirms that the phone moved. Sample
+    // the accelerometer for this long to distinguish a real shake from a lift.
+    private static final long MOTION_BURST_MS = 3_000L;
 
     private static volatile ShakeWakeService instance;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable endMotionBurst = this::finishMotionBurst;
+    private final Runnable wakeLockGuard = this::checkCpuWakeLock;
+    // TriggerEventListener is an abstract class (not an interface), so the
+    // service cannot implement it; this small instance receives the one-shot
+    // significant-motion event and forwards it.
+    private final TriggerEventListener triggerListener = new TriggerEventListener() {
+        @Override
+        public void onTrigger(TriggerEvent event) {
+            handleMotionTrigger(event);
+        }
+    };
     private SharedPreferences preferences;
     private SensorManager sensorManager;
     private Sensor accelerometer;
     private Sensor proximitySensor;
+    private Sensor significantMotion;
     private PowerManager.WakeLock cpuWakeLock;
     private boolean screenOn = true;
     private boolean sensorRegistered;
     private boolean proximityRegistered;
     private boolean proximityKnown;
     private boolean proximityNear;
-    private float proximityFarValue;
-    private boolean proximityFarSet;
     private long proximityRegisteredAt;
+    private long proximityNearSince;
+    private long proximityLastGateLogAt;
+    private boolean significantMotionArmed;
+    private boolean motionBurstActive;
     private float shakeThreshold = Float.MAX_VALUE;
     private long lastShakeAt;
     private long lastMotionAt;
@@ -88,6 +120,11 @@ public class ShakeWakeService extends Service implements SensorEventListener {
                 handleScreenOn();
             } else if (Intent.ACTION_SCREEN_OFF.equals(action)) {
                 handleScreenOff();
+            } else if (PowerManager.ACTION_POWER_SAVE_MODE_CHANGED.equals(action)) {
+                // Power saving suspends lift-to-wake and can force-release the
+                // partial wake lock. Refresh the warning immediately.
+                updateNotification();
+                applySensorState();
             }
         }
     };
@@ -151,6 +188,16 @@ public class ShakeWakeService extends Service implements SensorEventListener {
                 accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
             }
             proximitySensor = sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY);
+            // This phone (and many ColorOS builds) has no wake-up
+            // accelerometer. Significant motion is the only generic wake-up
+            // motion trigger, so use it to wake the CPU after the vendor
+            // releases the partial wake lock, then sample the accelerometer.
+            significantMotion = sensorManager.getDefaultSensor(
+                    Sensor.TYPE_SIGNIFICANT_MOTION, true);
+            if (significantMotion == null) {
+                significantMotion = sensorManager.getDefaultSensor(
+                        Sensor.TYPE_SIGNIFICANT_MOTION);
+            }
         }
         PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
         if (powerManager != null) {
@@ -160,6 +207,10 @@ public class ShakeWakeService extends Service implements SensorEventListener {
         }
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         screenOn = pm == null || pm.isInteractive();
+        Log.i(TAG, "shake service create accel="
+                + (accelerometer == null ? "none" : accelerometer.getName())
+                + " sig=" + (significantMotion == null ? "none" : significantMotion.getName())
+                + " powerSave=" + (pm != null && pm.isPowerSaveMode()));
         reloadSettings();
         registerScreenReceiver();
     }
@@ -179,6 +230,9 @@ public class ShakeWakeService extends Service implements SensorEventListener {
     @Override
     public void onDestroy() {
         handler.removeCallbacks(screenOnGuardEnd);
+        handler.removeCallbacks(wakeLockGuard);
+        stopMotionBurst();
+        cancelSignificantMotion();
         if (preferences != null) {
             preferences.unregisterOnSharedPreferenceChangeListener(preferenceListener);
         }
@@ -203,6 +257,7 @@ public class ShakeWakeService extends Service implements SensorEventListener {
     private void handleScreenOn() {
         long now = SystemClock.uptimeMillis();
         screenOn = true;
+        stopMotionBurst();
         lastScreenOnAt = now;
         ScreenWakeState.recordScreenOn(this);
         screenOnGuardActive = shakeLevel > 0;
@@ -279,6 +334,7 @@ public class ShakeWakeService extends Service implements SensorEventListener {
         IntentFilter filter = new IntentFilter();
         filter.addAction(Intent.ACTION_SCREEN_ON);
         filter.addAction(Intent.ACTION_SCREEN_OFF);
+        filter.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         } else {
@@ -306,6 +362,8 @@ public class ShakeWakeService extends Service implements SensorEventListener {
             releaseCpuWakeLock();
         }
         updateProximityRegistration(shouldGateByProximity);
+        updateSignificantMotionRegistration(shouldListen && !screenOn);
+        updateWakeLockGuard(shouldListen && !screenOn);
         if (shouldListen == sensorRegistered) {
             return;
         }
@@ -342,9 +400,8 @@ public class ShakeWakeService extends Service implements SensorEventListener {
         }
         if (shouldRegister) {
             proximityKnown = false;
-            proximityNear = true;
-            proximityFarSet = false;
-            proximityFarValue = 0f;
+            proximityNear = false;
+            proximityNearSince = 0L;
             proximityRegisteredAt = SystemClock.uptimeMillis();
             proximityRegistered = sensorManager.registerListener(
                     this, proximitySensor, SensorManager.SENSOR_DELAY_NORMAL);
@@ -355,10 +412,99 @@ public class ShakeWakeService extends Service implements SensorEventListener {
             proximityRegistered = false;
             proximityKnown = false;
             proximityNear = false;
-            proximityFarSet = false;
-            proximityFarValue = 0f;
+            proximityNearSince = 0L;
             proximityRegisteredAt = 0L;
         }
+    }
+
+    private void updateSignificantMotionRegistration(boolean shouldArm) {
+        if (sensorManager == null || significantMotion == null
+                || shouldArm == significantMotionArmed) {
+            return;
+        }
+        try {
+            if (shouldArm) {
+                significantMotionArmed = sensorManager.requestTriggerSensor(
+                        triggerListener, significantMotion);
+                Log.i(TAG, "significant-motion armed=" + significantMotionArmed);
+            } else {
+                sensorManager.cancelTriggerSensor(triggerListener, significantMotion);
+                significantMotionArmed = false;
+            }
+        } catch (RuntimeException ignored) {
+            // A vendor sensor policy can reject the trigger. The always-on
+            // accelerometer listener and the system lift-to-wake remain.
+            significantMotionArmed = false;
+        }
+    }
+
+    private void cancelSignificantMotion() {
+        if (sensorManager != null && significantMotion != null) {
+            try {
+                sensorManager.cancelTriggerSensor(triggerListener, significantMotion);
+            } catch (RuntimeException ignored) {
+                // The trigger may already be disarmed with the service.
+            }
+        }
+        significantMotionArmed = false;
+    }
+
+    private void updateWakeLockGuard(boolean active) {
+        handler.removeCallbacks(wakeLockGuard);
+        if (active) {
+            handler.postDelayed(wakeLockGuard, WAKE_LOCK_GUARD_MS);
+        }
+    }
+
+    private void checkCpuWakeLock() {
+        if (screenOn || shakeLevel == 0) {
+            return;
+        }
+        if (cpuWakeLock != null && !cpuWakeLock.isHeld()) {
+            acquireCpuWakeLock();
+            Log.i(TAG, "wakelock reacquired");
+        }
+        handler.postDelayed(wakeLockGuard, WAKE_LOCK_GUARD_MS);
+    }
+
+    private void stopMotionBurst() {
+        motionBurstActive = false;
+        handler.removeCallbacks(endMotionBurst);
+    }
+
+    private void finishMotionBurst() {
+        motionBurstActive = false;
+        handler.removeCallbacks(endMotionBurst);
+        // The trigger is one-shot. Re-arm it only after the sampling window so
+        // a single lift cannot produce a burst of wake attempts.
+        Log.i(TAG, "motion burst end, re-arming");
+        applySensorState();
+    }
+
+    private void handleMotionTrigger(TriggerEvent event) {
+        if (event == null || event.sensor == null
+                || event.sensor.getType() != Sensor.TYPE_SIGNIFICANT_MOTION) {
+            return;
+        }
+        significantMotionArmed = false;
+        if (screenOn || shakeLevel == 0 || accelerometer == null) {
+            applySensorState();
+            return;
+        }
+        if (pocketMode && proximityRegistered && proximityKnown && proximityNear) {
+            Log.i(TAG, "motion trigger blocked by pocket gate");
+            applySensorState();
+            return;
+        }
+        if (!sensorRegistered && sensorManager != null) {
+            sensorRegistered = sensorManager.registerListener(
+                    this, accelerometer, SensorManager.SENSOR_DELAY_GAME);
+        }
+        motionBurstActive = true;
+        acquireCpuWakeLock();
+        handler.removeCallbacks(endMotionBurst);
+        handler.postDelayed(endMotionBurst, MOTION_BURST_MS);
+        Log.i(TAG, "significant-motion trigger, sampling");
     }
 
     private void unregisterSensor() {
@@ -369,9 +515,11 @@ public class ShakeWakeService extends Service implements SensorEventListener {
         proximityRegistered = false;
         proximityKnown = false;
         proximityNear = false;
-        proximityFarSet = false;
-        proximityFarValue = 0f;
+        proximityNearSince = 0L;
         proximityRegisteredAt = 0L;
+        stopMotionBurst();
+        cancelSignificantMotion();
+        handler.removeCallbacks(wakeLockGuard);
         releaseCpuWakeLock();
     }
 
@@ -402,22 +550,41 @@ public class ShakeWakeService extends Service implements SensorEventListener {
             boolean fresh = event.timestamp > 0L && ageNanos >= 0L
                     && ageNanos < PROXIMITY_STALE_NS;
             float value = event.values[0];
-            if (fresh && maxRange > 0f) {
-                if (!proximityFarSet) {
-                    proximityFarValue = value;
-                    proximityFarSet = true;
-                    proximityKnown = false;
-                    proximityNear = false;
-                } else if (Math.abs(value - proximityFarValue) <= 0.1f) {
-                    proximityKnown = true;
-                    proximityNear = false;
-                } else {
-                    proximityKnown = true;
-                    proximityNear = true;
-                }
-            } else {
+            if (!fresh || maxRange <= 0f) {
                 proximityKnown = false;
                 proximityNear = false;
+                proximityNearSince = 0L;
+                return;
+            }
+            long now = SystemClock.uptimeMillis();
+            // Binary proximity sensors report 0 when covered and the maximum
+            // range when clear. Comparing against the first sample (the old
+            // behavior) locked the gate to whatever the IR emitter happened to
+            // report while it was still settling, which could be "near" even
+            // with the phone in hand; every later "far" sample was then
+            // misread as near and shake-to-wake stayed blocked all night.
+            float nearThreshold = Math.min(maxRange * 0.5f, 5f);
+            if (value < nearThreshold) {
+                if (proximityNearSince == 0L) {
+                    proximityNearSince = now;
+                }
+                if (!proximityNear
+                        && now - proximityNearSince >= PROXIMITY_NEAR_SETTLE_MS) {
+                    proximityNear = true;
+                    proximityKnown = true;
+                    Log.i(TAG, "pocket gate: near value=" + value + " range=" + maxRange);
+                } else if (!proximityNear) {
+                    // Still settling: treat the gate as undecided so a single
+                    // transient sample cannot block waking.
+                    proximityKnown = false;
+                }
+            } else {
+                if (proximityNear) {
+                    Log.i(TAG, "pocket gate: far value=" + value + " range=" + maxRange);
+                }
+                proximityNear = false;
+                proximityKnown = true;
+                proximityNearSince = 0L;
             }
             return;
         }
@@ -449,9 +616,15 @@ public class ShakeWakeService extends Service implements SensorEventListener {
                 }
             }
             if (blocked) {
+                if (now - proximityLastGateLogAt >= PROXIMITY_GATE_LOG_MS) {
+                    proximityLastGateLogAt = now;
+                    Log.i(TAG, "shake blocked by pocket gate near=" + proximityNear
+                            + " known=" + proximityKnown);
+                }
                 return;
             }
             lastShakeAt = now;
+            Log.i(TAG, "shake wake deviation=" + deviation);
             ScreenWakeState.wake(this, ScreenWakeState.displayHoldMs(this));
         }
     }

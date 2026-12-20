@@ -64,6 +64,27 @@ public final class SystemUtils {
         return pm != null && pm.isIgnoringBatteryOptimizations(context.getPackageName());
     }
 
+    /**
+     * Battery saver is separate from the optimization whitelist. On ColorOS
+     * (and several other skins) it suspends the system lift-to-wake sensor and
+     * restricts background wake services, which makes the screen look dead
+     * even though the hardware is fine. The app can only surface this state.
+     */
+    public static boolean isPowerSaveMode(Context context) {
+        PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+        return pm != null && pm.isPowerSaveMode();
+    }
+
+    public static void openBatterySaverSettings(Context context) {
+        Intent intent = new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(intent);
+        } catch (ActivityNotFoundException | SecurityException ignored) {
+            openAppDetails(context);
+        }
+    }
+
     public static void openBatteryOptimizationSettings(Context context, boolean requestExemption) {
         Intent intent;
         if (requestExemption) {
