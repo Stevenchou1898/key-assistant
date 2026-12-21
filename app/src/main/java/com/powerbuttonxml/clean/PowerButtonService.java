@@ -252,6 +252,9 @@ public class PowerButtonService extends AccessibilityService {
                 Prefs.DEFAULT_BLUETOOTH_TARGET);
         bluetoothTargetIsPlayer = SystemUtils.isMediaPlayerPackage(
                 this, bluetoothTargetPackage);
+        WakeTrace.log(this, "settings wakeOnCall=" + wakeOnCall + " shake=" + shakeLevel
+                + " volumeUpWake=" + volumeUpWake + " powerSave="
+                + SystemUtils.isPowerSaveMode(this));
         updateCallListening();
         updateBluetoothReceiver();
     }
@@ -682,10 +685,13 @@ public class PowerButtonService extends AccessibilityService {
                 try {
                     registerCallListener(base.createForSubscriptionId(id));
                 } catch (RuntimeException ignored) {
+                    WakeTrace.log(this, "subscription " + id + " listener failed");
                     // Skip an inaccessible subscription and keep the others.
                 }
             }
         }
+        WakeTrace.log(this, "call listening subs=" + subscriptionIds
+                + " registrations=" + callRegistrations.size());
     }
 
     @SuppressLint("MissingPermission") // hasReadPhoneState() gates updateCallListening().
@@ -738,13 +744,16 @@ public class PowerButtonService extends AccessibilityService {
      * RINGING (answered, rejected, or missed).
      */
     private void handleCallState(int subscriptionId, int state) {
+        WakeTrace.log(this, "call state=" + state + " sub=" + subscriptionId
+                + " wakeOnCall=" + wakeOnCall + " powerSave="
+                + SystemUtils.isPowerSaveMode(this));
         if (state == TelephonyManager.CALL_STATE_RINGING) {
             ringingSubscriptions.add(subscriptionId);
             if (!wakeOnCall) {
                 return;
             }
             ScreenWakeState.holdForCall(this);
-            Log.i(TAG, "RINGING on subscription " + subscriptionId
+            WakeTrace.log(this, "RINGING on subscription " + subscriptionId
                     + ": holding screen on");
             return;
         }
@@ -752,7 +761,7 @@ public class PowerButtonService extends AccessibilityService {
         if (ringingSubscriptions.isEmpty()) {
             ScreenWakeState.releaseCallWake();
             if (wasRinging) {
-                Log.i(TAG, "Call state " + state + " on subscription "
+                WakeTrace.log(this, "Call state " + state + " on subscription "
                         + subscriptionId + ": released call wake");
             }
         }

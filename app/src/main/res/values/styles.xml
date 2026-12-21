@@ -12,4 +12,15 @@
         <item name="android:textColorSecondary">@color/text_secondary</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
+
+    <!-- 1x1 transparent, non-focusable window that exists only to make the
+         activity visible so the window manager wakes the display. -->
+    <style name="Theme.TransparentWake" parent="android:style/Theme.Translucent.NoTitleBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

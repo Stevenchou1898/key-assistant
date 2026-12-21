@@ -10,6 +10,7 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.media.AudioManager;
 import android.hardware.TriggerEvent;
 import android.hardware.TriggerEventListener;
 import android.os.Build;
@@ -61,6 +62,11 @@ public class ShakeWakeService extends Service
     // A significant-motion trigger only confirms that the phone moved. Sample
     // the accelerometer for this long to distinguish a real shake from a lift.
     private static final long MOTION_BURST_MS = 3_000L;
+    // The first samples after the accelerometer is (re)registered can carry a
+    // startup transient that looks like a hard shake. Ignore them briefly so
+    // pressing power with the phone in hand does not turn the screen straight
+    // back on.
+    private static final long SENSOR_SETTLE_MS = 1_500L;
 
     private static volatile ShakeWakeService instance;
 
@@ -84,6 +90,7 @@ public class ShakeWakeService extends Service
     private PowerManager.WakeLock cpuWakeLock;
     private boolean screenOn = true;
     private boolean sensorRegistered;
+    private long sensorRegisteredAt;
     private boolean proximityRegistered;
     private boolean proximityKnown;
     private boolean proximityNear;
@@ -211,6 +218,9 @@ public class ShakeWakeService extends Service
                 + (accelerometer == null ? "none" : accelerometer.getName())
                 + " sig=" + (significantMotion == null ? "none" : significantMotion.getName())
                 + " powerSave=" + (pm != null && pm.isPowerSaveMode()));
+        WakeTrace.log(this, "shake service create level=" + shakeLevel + " accel="
+                + (accelerometer != null) + " sig=" + (significantMotion != null)
+                + " powerSave=" + (pm != null && pm.isPowerSaveMode()));
         reloadSettings();
         registerScreenReceiver();
     }
@@ -276,6 +286,7 @@ public class ShakeWakeService extends Service
         screenOn = false;
         screenOnGuardActive = false;
         handler.removeCallbacks(screenOnGuardEnd);
+        WakeTrace.log(this, "screen off");
         // Re-register at the configured screen-off rate (the on-guard window
         // uses a slower rate to save power).
         unregisterSensor();
@@ -389,6 +400,9 @@ public class ShakeWakeService extends Service
             }
             sensorRegistered = sensorManager.registerListener(
                     this, accelerometer, samplingPeriod);
+            if (sensorRegistered) {
+                sensorRegisteredAt = SystemClock.uptimeMillis();
+            }
         } else {
             unregisterSensor();
         }
@@ -491,14 +505,24 @@ public class ShakeWakeService extends Service
             applySensorState();
             return;
         }
-        if (pocketMode && proximityRegistered && proximityKnown && proximityNear) {
-            Log.i(TAG, "motion trigger blocked by pocket gate");
+        boolean inCall = callActive();
+        if (pocketMode && !inCall && proximityRegistered && proximityKnown && proximityNear) {
+            WakeTrace.log(this, "motion trigger blocked by pocket gate");
             applySensorState();
             return;
+        }
+        if (inCall) {
+            // A ringtone is playing: this is a deliberate shake to look at the
+            // caller, so neither a stale near reading nor a pocket-gate hold may
+            // suppress it.
+            WakeTrace.log(this, "motion trigger during call, pocket gate bypassed");
         }
         if (!sensorRegistered && sensorManager != null) {
             sensorRegistered = sensorManager.registerListener(
                     this, accelerometer, SensorManager.SENSOR_DELAY_GAME);
+            if (sensorRegistered) {
+                sensorRegisteredAt = SystemClock.uptimeMillis();
+            }
         }
         motionBurstActive = true;
         acquireCpuWakeLock();
@@ -606,9 +630,13 @@ public class ShakeWakeService extends Service
         if (screenOn) {
             return;
         }
+        if (!motionBurstActive && now - sensorRegisteredAt < SENSOR_SETTLE_MS) {
+            return;
+        }
         if (deviation > shakeThreshold && now - lastShakeAt >= SHAKE_COOLDOWN_MS) {
+            boolean inCall = callActive();
             boolean blocked = false;
-            if (pocketMode && proximityRegistered) {
+            if (pocketMode && proximityRegistered && !inCall) {
                 if (proximityKnown) {
                     blocked = proximityNear;
                 } else {
@@ -618,15 +646,33 @@ public class ShakeWakeService extends Service
             if (blocked) {
                 if (now - proximityLastGateLogAt >= PROXIMITY_GATE_LOG_MS) {
                     proximityLastGateLogAt = now;
-                    Log.i(TAG, "shake blocked by pocket gate near=" + proximityNear
+                    WakeTrace.log(this, "shake blocked by pocket gate near=" + proximityNear
                             + " known=" + proximityKnown);
                 }
                 return;
             }
             lastShakeAt = now;
-            Log.i(TAG, "shake wake deviation=" + deviation);
+            WakeTrace.log(this, "shake wake deviation=" + deviation
+                    + (inCall ? " during call" : ""));
             ScreenWakeState.wake(this, ScreenWakeState.displayHoldMs(this));
         }
+    }
+
+    /**
+     * True while the phone is ringing or in a call. Used to bypass the pocket
+     * gate: the user pulling the phone out of a pocket to see the caller often
+     * keeps a hand over the proximity sensor, and a sticky "near" reading must
+     * not make the ring impossible to see.
+     */
+    private boolean callActive() {
+        AudioManager audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+        if (audio == null) {
+            return false;
+        }
+        int mode = audio.getMode();
+        return mode == AudioManager.MODE_RINGTONE
+                || mode == AudioManager.MODE_IN_CALL
+                || mode == AudioManager.MODE_IN_COMMUNICATION;
     }
 
     @Override

@@ -56,6 +56,20 @@
         <activity
             android:name=".MainActivity"
             android:exported="false" />
+        <!-- Invisible framing activity used to turn the panel on. Android 15
+             refuses TURN_SCREEN_ON wake locks for third-party apps, but an
+             activity with turnScreenOn is the supported alarm/incoming-call
+             path. Not exported, not in recents, and it finishes itself. -->
+        <activity
+            android:name=".WakeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@style/Theme.TransparentWake"
+            android:turnScreenOn="true"
+            android:showWhenLocked="true" />
         <service
             android:name=".PowerButtonService"
             android:exported="true"
