@@ -128,6 +128,10 @@ app/src/main/
 
 项目使用原生 Java 构建，不依赖 AndroidX 或任何第三方运行时 SDK。
 
+## 更新日志
+
+各版本的变化与校验值见 [CHANGELOG.md](CHANGELOG.md)。
+
 ## 兼容性说明
 
 - 最低支持 Android 7.0（API 24），目标 API 35。
