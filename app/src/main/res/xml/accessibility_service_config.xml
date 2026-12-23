@@ -18,4 +18,4 @@
     android:description="@string/accessibility_description"
     android:isAccessibilityTool="true"
     android:notificationTimeout="100"
-    android:packageNames="com.powerbuttonxml.clean" />
+    android:packageNames="com.powerbuttonxml.clean,com.android.incallui" />

@@ -3,6 +3,13 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Exact screen-off re-arm alarms. USE_EXACT_ALARM is install-time granted
+         on Android 13+, which this app needs because ColorOS deep sleep stops
+         the sensor hub about ten minutes after screen-off and the re-arm must
+         not drift. SCHEDULE_EXACT_ALARM stays for Android 12/12L where the
+         user-togglable permission is the only option. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -70,6 +77,18 @@
             android:theme="@style/Theme.TransparentWake"
             android:turnScreenOn="true"
             android:showWhenLocked="true" />
+        <!-- Transparent focus holder over the system in-call UI for the ring;
+             makes ColorOS drop its proximity screen-off wake lock without
+             hiding or blocking the answer controls. See CallFocusActivity. -->
+        <activity
+            android:name=".CallFocusActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@style/Theme.CallFocus"
+            android:turnScreenOn="true"
+            android:showWhenLocked="true" />
         <service
             android:name=".PowerButtonService"
             android:exported="true"
@@ -107,6 +126,11 @@
         </receiver>
         <receiver
             android:name=".NotificationActionReceiver"
+            android:exported="false" />
+        <!-- While-idle alarm that re-arms the shake wake-up triggers while the
+             screen is off. Explicit intents only; not exported. -->
+        <receiver
+            android:name=".WakeRearmReceiver"
             android:exported="false" />
         <!-- Periodic health check for the accessibility service. The alarm is
              created by this app; exported=false is enough because the

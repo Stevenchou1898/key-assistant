@@ -93,6 +93,52 @@ public class PowerButtonService extends AccessibilityService {
     // change, and so dual-SIM teardown cannot drop a still-ringing call.
     private final Set<Integer> ringingSubscriptions = new HashSet<>();
 
+    // ColorOS force-suspends the display while ringing because the vendor
+    // in-call UI holds a proximity screen-off wake lock. CallFocusActivity
+    // makes it drop that lock; these retries then re-light the panel if the
+    // first turnScreenOn attempt arrived while the lock was still held.
+    private static final long RING_RELIGHT_INTERVAL_MS = 2_500L;
+    private int ringRelightAttempt;
+    private final Runnable ringRelightTask = new Runnable() {
+        @Override
+        public void run() {
+            if (ringingSubscriptions.isEmpty()) {
+                return;
+            }
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            boolean interactive = pm != null && pm.isInteractive();
+            WakeTrace.log(PowerButtonService.this, "ring relight attempt="
+                    + ringRelightAttempt + " interactive=" + interactive);
+            if (!interactive) {
+                ringRelightAttempt++;
+                ScreenWakeState.ensureDisplayOn(PowerButtonService.this);
+                handler.postDelayed(this, RING_RELIGHT_INTERVAL_MS);
+            }
+        }
+    };
+
+    // The vendor in-call UI only enables its proximity screen-off wake lock in
+    // the window-focus callback of OplusInCallActivity (verified: focus at
+    // 26.934, lock at 27.062). Keeping the transparent focus window in front
+    // therefore prevents the lock from ever being created, which is the only
+    // app-level way to stop the forced blackout. Re-fronting is heavy by
+    // design: the call UI is launched on top of us and must be pushed back
+    // within roughly 100 ms.
+    private static final long RING_FRONT_INTERVAL_MS = 150L;
+    private static final int RING_FRONT_MAX_ROUNDS = 80;
+    private int ringFrontRound;
+    private final Runnable ringFrontTask = new Runnable() {
+        @Override
+        public void run() {
+            if (ringingSubscriptions.isEmpty()
+                    || ringFrontRound++ >= RING_FRONT_MAX_ROUNDS) {
+                return;
+            }
+            CallFocusActivity.start(PowerButtonService.this);
+            handler.postDelayed(this, RING_FRONT_INTERVAL_MS);
+        }
+    };
+
     private final Runnable bluetoothLaunchPlay = () -> {
         if (bluetoothAutoPlay && bluetoothTargetIsPlayer
                 && !callAudioActive() && !isMusicActive()) {
@@ -755,10 +801,20 @@ public class PowerButtonService extends AccessibilityService {
             ScreenWakeState.holdForCall(this);
             WakeTrace.log(this, "RINGING on subscription " + subscriptionId
                     + ": holding screen on");
+            CallFocusActivity.begin(this);
+            handler.removeCallbacks(ringRelightTask);
+            ringRelightAttempt = 0;
+            handler.postDelayed(ringRelightTask, 1_800L);
+            handler.removeCallbacks(ringFrontTask);
+            ringFrontRound = 0;
+            handler.post(ringFrontTask);
             return;
         }
         boolean wasRinging = ringingSubscriptions.remove(subscriptionId);
         if (ringingSubscriptions.isEmpty()) {
+            handler.removeCallbacks(ringRelightTask);
+            handler.removeCallbacks(ringFrontTask);
+            CallFocusActivity.stop();
             ScreenWakeState.releaseCallWake();
             if (wasRinging) {
                 WakeTrace.log(this, "Call state " + state + " on subscription "
@@ -849,9 +905,34 @@ public class PowerButtonService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
-        // Accessibility events are not used; volume keys arrive through onKeyEvent.
-        // The XML requests typeAllMask only so the service is treated as active by
-        // OEM accessibility managers, with packageNames limited to our own app.
+        // The vendor call UI enabling proximity is a race of roughly 100 ms
+        // after its window gains focus, so its window event is the earliest
+        // possible trigger to push our focus window back in front.
+        if (ringingSubscriptions.isEmpty()) {
+            return;
+        }
+        CharSequence pkg = event.getPackageName();
+        if (pkg == null || !"com.android.incallui".contentEquals(pkg)) {
+            return;
+        }
+        WakeTrace.log(this, "incallui window event type=" + event.getEventType()
+                + " class=" + event.getClassName());
+        CallFocusActivity.start(this);
+        handler.postDelayed(() -> CallFocusActivity.start(this), 60L);
+        handler.postDelayed(() -> CallFocusActivity.start(this), 160L);
+    }
+
+    /** Re-fronts the call focus window when ringing; used by its own retries. */
+    static void bringCallFocusFront() {
+        PowerButtonService service = instance;
+        if (service == null) {
+            return;
+        }
+        service.handler.post(() -> {
+            if (!service.ringingSubscriptions.isEmpty()) {
+                CallFocusActivity.start(service);
+            }
+        });
     }
 
     @Override

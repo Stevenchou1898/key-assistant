@@ -8,7 +8,7 @@
 
 [下载最新 APK](https://github.com/Stevenchou1898/key-assistant/releases/latest) · [查看使用示例](docs/usage-examples.md) · [English](README_EN.md)
 
-v1.3.9 APK SHA-256：`692774108be27cfd73856e6485319dfe28d8e13203d08e2766b41c52d489a31f`
+v1.3.14 APK SHA-256：`85417a071958d6c8136628571005fc7747f996801b8235b85d5b925c183b5579`
 
 ## 功能
 
@@ -49,7 +49,7 @@ v1.3.9 APK SHA-256：`692774108be27cfd73856e6485319dfe28d8e13203d08e2766b41c52d4
 
 ## 快速开始
 
-1. 从 [Releases](https://github.com/Stevenchou1898/key-assistant/releases/latest) 下载并安装 `key-assistant-v1.3.9.apk`。
+1. 从 [Releases](https://github.com/Stevenchou1898/key-assistant/releases/latest) 下载并安装 `key-assistant-v1.3.14.apk`。
 2. 打开应用，按引导进入系统设置，开启“按键助手”的无障碍服务；若系统提供“无障碍按钮”，把位置选为“导航栏”可停靠在底部角落，选择“悬浮按钮”会一直显示桌面小图标，不需要时也可关闭。
 3. 在“环境检测”中逐项完成通知权限、电池优化、省电模式与自启动设置，全部为 ✓ 时后台最稳定。
 4. 返回应用，设置音量键动作和摇一摇灵敏度。
